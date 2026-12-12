@@ -1,0 +1,70 @@
+{
+  "manifest_version": 3,
+  "name": "Free Games Claimer",
+  "version": "1.0.0",
+  "description": "Discover and claim limited-time free games and F2P titles across Steam, Epic Games, GOG, Prime Gaming, itch.io, and Humble Bundle.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "src/popup/index.html",
+    "default_title": "Free Games Claimer",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_page": "src/options/index.html",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "alarms",
+    "storage",
+    "cookies",
+    "notifications",
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.gamerpower.com/*",
+    "https://store-site-backend-static.ak.epicgames.com/*",
+    "https://store-site-backend-static-ipv4.ak.epicgames.com/*",
+    "https://store.epicgames.com/*",
+    "https://*.epicgames.com/*",
+    "https://store.steampowered.com/*",
+    "https://steamcommunity.com/*",
+    "https://www.gog.com/*",
+    "https://*.gog.com/*",
+    "https://gaming.amazon.com/*",
+    "https://*.amazon.com/*",
+    "https://*.amazon.co.uk/*",
+    "https://*.amazon.de/*",
+    "https://*.amazon.ca/*",
+    "https://*.amazon.fr/*",
+    "https://*.amazon.co.jp/*",
+    "https://*.amazon.in/*",
+    "https://itch.io/*",
+    "https://*.itch.io/*",
+    "https://www.humblebundle.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://store.epicgames.com/*",
+        "https://store.steampowered.com/*",
+        "https://www.gog.com/*",
+        "https://gaming.amazon.com/*",
+        "https://*.itch.io/*",
+        "https://itch.io/*",
+        "https://www.humblebundle.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
