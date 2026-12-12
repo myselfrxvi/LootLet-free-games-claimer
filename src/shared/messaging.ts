@@ -10,6 +10,8 @@ export type RuntimeMessage =
   | { type: 'OPEN_ACTION_TAB'; itemId: string }
   | { type: 'OPEN_NEXT_ACTION_TAB' }
   | { type: 'OPEN_BATCH_ACTION_TABS'; limit?: number }
+  | { type: 'SKIP_ALL_DLCS' }
+  | { type: 'EPIC_OWNERSHIP_SYNC'; ownedSlugs: string[] }
   | { type: 'MARK_ITEM_STATUS'; itemId: string; status: ClaimStatus }
   | { type: 'CHECK_ALL_SESSIONS' }
   | { type: 'SAVE_SETTINGS'; patch: Partial<UserSettings> }

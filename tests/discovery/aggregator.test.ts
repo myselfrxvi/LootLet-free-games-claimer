@@ -95,6 +95,7 @@ describe('discovery engine', () => {
         <a href="https://store.steampowered.com/app/440120/Space_Giveaway/?snr=1_7" data-ds-appid="440120" class="search_result_row">
           <div class="search_capsule"><img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/440120/capsule.jpg"></div>
           <span class="title">Space Giveaway</span>
+          <span class="search_review_summary positive" data-tooltip-html="Very Positive&lt;br&gt;89% of the 1,200 user reviews for this game are positive."></span>
           <div class="discount_original_price">$14.99</div>
         </a>
       `,
@@ -108,6 +109,7 @@ describe('discovery engine', () => {
       title: 'Space Giveaway',
       kind: 'giveaway',
       worth: '$14.99',
+      reviewPercent: 89,
       url: 'https://store.steampowered.com/app/440120/',
     });
   });
@@ -238,6 +240,68 @@ describe('discovery engine', () => {
 
     const items = await fetchGamerPowerGiveaways(async () => jsonResponse(gpData));
     expect(items.map((i) => i.store)).toEqual(['epic', 'prime']);
+  });
+
+  it('supports IndieGala store detection and filters DLCs or low Steam review scores when configured', async () => {
+    const fakeFetch: typeof fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('steampowered.com')) {
+        return jsonResponse({
+          success: 1,
+          results_html: `
+            <a href="https://store.steampowered.com/app/111/" data-ds-appid="111">
+              <span class="title">Great Steam Game</span>
+              <span class="search_review_summary" data-tooltip-html="Very Positive&lt;br&gt;92% of the 500 user reviews"></span>
+            </a>
+            <a href="https://store.steampowered.com/app/222/" data-ds-appid="222">
+              <span class="title">Bad Steam Game</span>
+              <span class="search_review_summary" data-tooltip-html="Mostly Negative&lt;br&gt;30% of the 100 user reviews"></span>
+            </a>
+          `,
+        });
+      }
+      if (url.includes('gamerpower.com')) {
+        return jsonResponse([
+          {
+            id: 701,
+            title: 'IndieGala Freebie',
+            worth: '$4.99',
+            thumbnail: '',
+            open_giveaway_url: 'https://www.gamerpower.com/open/ig',
+            giveaway_url: 'https://freebies.indiegala.com/free-game',
+            platforms: 'PC, IndieGala',
+            type: 'Game',
+            end_date: '2026-12-25 00:00:00',
+            status: 'Active',
+          },
+          {
+            id: 702,
+            title: 'Some DLC Pack',
+            worth: '$9.99',
+            thumbnail: '',
+            open_giveaway_url: 'https://www.gamerpower.com/open/dlc',
+            giveaway_url: 'https://store.epicgames.com/en-US/p/some-dlc',
+            platforms: 'Epic Games Store',
+            type: 'DLC',
+            end_date: '2026-12-25 00:00:00',
+            status: 'Active',
+          },
+        ]);
+      }
+      return new Response('{}', { status: 200 });
+    };
+
+    const res = await refreshDiscoveryFeeds({
+      enabledStores: ['steam', 'indiegala', 'epic'],
+      includeNotableFree: true,
+      skipDlcs: true,
+      minSteamReviewPercent: 70,
+      fetchFn: fakeFetch,
+      now,
+    });
+
+    expect(res.primary.map((i) => i.title)).toEqual(['Great Steam Game', 'IndieGala Freebie']);
+    expect(res.primary.find((i) => i.title === 'IndieGala Freebie')?.store).toBe('indiegala');
   });
 
   it('deduplicates across feeds, prunes expired items, respects settings, and separates F2P catalog', async () => {

@@ -8,6 +8,8 @@ import { fetchSteamFreePromotions } from './steamFeed';
 export interface DiscoveryRefreshOptions {
   enabledStores: StoreId[];
   includeNotableFree: boolean;
+  skipDlcs?: boolean;
+  minSteamReviewPercent?: number;
   fetchFn?: typeof fetch;
   now?: Date;
 }
@@ -74,6 +76,16 @@ export async function refreshDiscoveryFeeds(
   const ingest = (item: FreeGameItem, preferExisting: boolean) => {
     if (!enabledSet.has(item.store)) return;
     if (item.kind === 'notable_free' && !options.includeNotableFree) return;
+    if (options.skipDlcs && item.isDlc) return;
+    if (
+      item.store === 'steam' &&
+      options.minSteamReviewPercent &&
+      options.minSteamReviewPercent > 0 &&
+      typeof item.reviewPercent === 'number' &&
+      item.reviewPercent < options.minSteamReviewPercent
+    ) {
+      return;
+    }
     if (item.endsAt) {
       const endMs = Date.parse(item.endsAt);
       if (!Number.isNaN(endMs) && endMs <= nowMs) return;

@@ -32,9 +32,10 @@ const SILENT_STORE_ORDER: Record<StoreId, number> = {
   steam: 0,
   gog: 1,
   prime: 2,
-  epic: 3,
-  itch: 4,
-  humble: 5,
+  itch: 3,
+  indiegala: 4,
+  epic: 5,
+  humble: 6,
 };
 
 let activeRunPromise: Promise<QueueRunSummary> | null = null;
@@ -76,13 +77,14 @@ function failedStoreSetFromErrors(errors: string[]): { allFailed: boolean; faile
     failedStores.add('prime');
     failedStores.add('itch');
     failedStores.add('humble');
+    failedStores.add('indiegala');
   }
   const allFailed = gpFailed && failedStores.has('epic') && failedStores.has('steam') && failedStores.has('gog');
   return { allFailed, failedStores };
 }
 
 export async function runTwoPassClaimQueue(
-  request: { mode: 'giveaways' | 'f2p' | 'single'; itemIds?: string[] },
+  request: { mode: 'giveaways' | 'f2p' | 'single'; itemIds?: string[]; silentOnly?: boolean },
   deps: QueueRunnerDeps = {},
 ): Promise<QueueRunSummary> {
   if (activeRunPromise) {
@@ -108,6 +110,9 @@ export async function runTwoPassClaimQueue(
     const candidates = pool.filter((item) => {
       if (request.itemIds?.length) return request.itemIds.includes(item.id);
       if (!enabledSet.has(item.store)) return false;
+      if (request.silentOnly && !getAdapterFn(item.store).supportsDirectClaim) {
+        return false;
+      }
       if (request.mode === 'giveaways' && item.kind === 'notable_free' && !settings.includeNotableFree) {
         return false;
       }
@@ -224,6 +229,8 @@ export async function refreshAndSync(deps: QueueRunnerDeps = {}): Promise<void> 
   const { primary, f2p, errors } = await refreshDiscoveryFeeds({
     enabledStores: settings.enabledStores,
     includeNotableFree: settings.includeNotableFree,
+    skipDlcs: settings.skipDlcs,
+    minSteamReviewPercent: settings.minSteamReviewPercent,
     fetchFn: deps.fetchFn,
     now,
   });
@@ -250,6 +257,13 @@ export async function refreshAndSync(deps: QueueRunnerDeps = {}): Promise<void> 
     (item) => !f2p.some((curated) => curated.id === item.id),
   );
   await saveF2PItems([...f2p, ...existingCustomF2P], storage);
+
+  if (settings.autoClaimDirect) {
+    await runTwoPassClaimQueue({ mode: 'giveaways', silentOnly: true }, deps);
+    const updatedAfterAuto = await loadState(storage);
+    await syncBadgeAndNotify(updatedAfterAuto.items, deps);
+    return;
+  }
 
   await syncBadgeAndNotify(mergedPrimary, deps);
 }

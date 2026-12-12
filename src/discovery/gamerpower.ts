@@ -26,6 +26,7 @@ function detectStoreFromUrl(urlStr?: string): StoreId | null {
     if (host.includes('gog.com')) return 'gog';
     if (host === 'itch.io' || host.endsWith('.itch.io')) return 'itch';
     if (host.includes('humblebundle.com')) return 'humble';
+    if (host.includes('indiegala.com')) return 'indiegala';
   } catch {
     // Invalid URL falls back to platform string
   }
@@ -43,6 +44,7 @@ function detectStore(raw: GamerPowerRaw): StoreId | null {
   if (platforms.includes('gog')) return 'gog';
   if (platforms.includes('itch.io') || platforms.includes('itchio')) return 'itch';
   if (platforms.includes('humble')) return 'humble';
+  if (platforms.includes('indiegala')) return 'indiegala';
   return null;
 }
 

@@ -29,6 +29,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
   pollIntervalMinutes: 60,
   notificationsEnabled: true,
   includeNotableFree: true,
+  skipDlcs: false,
+  minSteamReviewPercent: 0,
+  autoClaimDirect: false,
 };
 
 export const DEFAULT_QUEUE: QueueState = {
@@ -141,6 +144,16 @@ export async function loadSettings(
       typeof raw?.includeNotableFree === 'boolean'
         ? raw.includeNotableFree
         : DEFAULT_SETTINGS.includeNotableFree,
+    skipDlcs:
+      typeof raw?.skipDlcs === 'boolean' ? raw.skipDlcs : DEFAULT_SETTINGS.skipDlcs,
+    minSteamReviewPercent:
+      typeof raw?.minSteamReviewPercent === 'number'
+        ? raw.minSteamReviewPercent
+        : DEFAULT_SETTINGS.minSteamReviewPercent,
+    autoClaimDirect:
+      typeof raw?.autoClaimDirect === 'boolean'
+        ? raw.autoClaimDirect
+        : DEFAULT_SETTINGS.autoClaimDirect,
   };
 }
 

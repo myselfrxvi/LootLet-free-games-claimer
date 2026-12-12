@@ -208,6 +208,39 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         sendResponse({ openedCount: pending.length });
         return;
       }
+      case 'SKIP_ALL_DLCS': {
+        const state = await loadState();
+        for (const item of state.items) {
+          if (item.isDlc && (item.status === 'unclaimed' || item.status === 'needs_action' || item.status === 'failed')) {
+            await updateItem(item.id, { status: 'skipped', actionReason: 'DLC skipped' });
+          }
+        }
+        const updated = await loadState();
+        await syncBadgeAndNotify(updated.items);
+        sendResponse(await buildSnapshot());
+        return;
+      }
+      case 'EPIC_OWNERSHIP_SYNC': {
+        if (message.ownedSlugs.length > 0) {
+          const slugSet = new Set(message.ownedSlugs.map((s) => s.toLowerCase()));
+          const state = await loadState();
+          for (const item of state.items) {
+            if (item.store !== 'epic') continue;
+            if (item.status === 'claimed' || item.status === 'already_owned') continue;
+            const slug = item.id.replace(/^epic:/, '').toLowerCase();
+            if (slugSet.has(slug)) {
+              await updateItem(item.id, {
+                status: 'already_owned',
+                actionReason: undefined,
+              });
+            }
+          }
+          const updated = await loadState();
+          await syncBadgeAndNotify(updated.items);
+        }
+        sendResponse({ ok: true });
+        return;
+      }
       case 'MARK_ITEM_STATUS': {
         await updateItem(message.itemId, {
           status: message.status,
@@ -230,9 +263,12 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         await configurePollAlarm();
         const storesChanged =
           prevSettings.enabledStores.join(',') !== nextSettings.enabledStores.join(',');
-        const notableChanged =
-          prevSettings.includeNotableFree !== nextSettings.includeNotableFree;
-        if (storesChanged || notableChanged) {
+        const filterChanged =
+          prevSettings.includeNotableFree !== nextSettings.includeNotableFree ||
+          prevSettings.skipDlcs !== nextSettings.skipDlcs ||
+          prevSettings.minSteamReviewPercent !== nextSettings.minSteamReviewPercent ||
+          (!prevSettings.autoClaimDirect && nextSettings.autoClaimDirect);
+        if (storesChanged || filterChanged) {
           await refreshAndSync();
         } else {
           const state = await loadState();

@@ -146,6 +146,55 @@ export function OptionsApp() {
               className="accent-[#1D4ED8]"
             />
           </label>
+
+          <label className="flex items-center justify-between gap-4 cursor-pointer">
+            <div>
+              <div className="text-xs font-semibold">Auto-Claim Silent Stores in Background</div>
+              <div className="text-[11px] text-[#4E607D]">
+                Automatically claim Steam, GOG, Prime Gaming, itch.io, and IndieGala when polling finds new giveaways
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.autoClaimDirect}
+              onChange={(e) => void updateSettings({ autoClaimDirect: e.target.checked })}
+              className="accent-[#1D4ED8]"
+            />
+          </label>
+
+          <label className="flex items-center justify-between gap-4 cursor-pointer">
+            <div>
+              <div className="text-xs font-semibold">Skip DLC Giveaways</div>
+              <div className="text-[11px] text-[#4E607D]">
+                Hide add-ons and DLC packs that usually require owning a paid base game
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.skipDlcs}
+              onChange={(e) => void updateSettings({ skipDlcs: e.target.checked })}
+              className="accent-[#1D4ED8]"
+            />
+          </label>
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <div className="text-xs font-semibold">Minimum Steam Review Score</div>
+              <div className="text-[11px] text-[#4E607D]">
+                Filter out Steam giveaways below this positive review percentage
+              </div>
+            </div>
+            <select
+              value={settings.minSteamReviewPercent}
+              onChange={(e) => void updateSettings({ minSteamReviewPercent: Number(e.target.value) })}
+              className="rounded-lg bg-[#F6F8FC] border border-[#DCE5F2] px-2.5 py-1.5 text-xs font-medium text-[#0F1F3D] focus:outline-none focus:border-[#1D4ED8]"
+            >
+              <option value={0}>Any rating</option>
+              <option value={50}>50%+ Mixed or better</option>
+              <option value={70}>70%+ Mostly Positive</option>
+              <option value={80}>80%+ Very Positive</option>
+            </select>
+          </div>
         </section>
 
         <section className="rounded-xl border border-[#DCE5F2] bg-white p-4 space-y-3">

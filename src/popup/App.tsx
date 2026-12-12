@@ -13,6 +13,7 @@ export function App() {
   const [storeFilter, setStoreFilter] = useState<StoreId | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('unclaimed');
   const [f2pOpen, setF2pOpen] = useState(false);
+  const [runNotice, setRunNotice] = useState('');
 
   const loadSnapshot = useCallback(async () => {
     try {
@@ -51,8 +52,21 @@ export function App() {
       prev ? { ...prev, queue: { ...prev.queue, isRunning: true, mode: 'giveaways' } } : prev,
     );
     try {
-      const data = await sendRuntimeMessage<StateSnapshot>({ type: 'START_CLAIM_ALL' });
+      const data = await sendRuntimeMessage<
+        StateSnapshot & {
+          summary?: {
+            claimedCount: number;
+            alreadyOwnedCount: number;
+            needsActionCount: number;
+          };
+        }
+      >({ type: 'START_CLAIM_ALL' });
       setSnapshot(data);
+      if (data.summary) {
+        setRunNotice(
+          `Claimed ${data.summary.claimedCount} · Owned ${data.summary.alreadyOwnedCount} · ${data.summary.needsActionCount} Action`,
+        );
+      }
     } catch {
       await loadSnapshot();
     }
@@ -105,6 +119,11 @@ export function App() {
     setSnapshot(data);
   };
 
+  const handleSkipDlcs = async () => {
+    const data = await sendRuntimeMessage<StateSnapshot>({ type: 'SKIP_ALL_DLCS' });
+    setSnapshot(data);
+  };
+
   const handleAddCustomF2P = async (appOrSubId: string, title?: string) => {
     const data = await sendRuntimeMessage<StateSnapshot>({
       type: 'ADD_CUSTOM_F2P',
@@ -139,6 +158,13 @@ export function App() {
   const needsActionCount = useMemo(() => {
     if (!snapshot) return 0;
     return snapshot.state.items.filter((i) => i.status === 'needs_action').length;
+  }, [snapshot]);
+
+  const activeDlcCount = useMemo(() => {
+    if (!snapshot) return 0;
+    return snapshot.state.items.filter(
+      (i) => i.isDlc && (i.status === 'unclaimed' || i.status === 'needs_action'),
+    ).length;
   }, [snapshot]);
 
   if (loading || !snapshot) {
@@ -269,29 +295,54 @@ export function App() {
         )}
 
         {/* Chunk 3: Status Tabs */}
-        <nav className="flex items-center gap-2 px-4 pt-3 pb-2 bg-[#F1F5FB]">
-          {(
-            [
-              ['unclaimed', `Ready (${unclaimedCount})`],
-              ['needs_action', `Action (${needsActionCount})`],
-              ['claimed', 'Claimed'],
-              ['all', 'All'],
-            ] as const
-          ).map(([key, label]) => (
+        <nav className="flex items-center justify-between gap-2 px-4 pt-3 pb-2 bg-[#F1F5FB]">
+          <div className="flex items-center gap-2">
+            {(
+              [
+                ['unclaimed', `Ready (${unclaimedCount})`],
+                ['needs_action', `Action (${needsActionCount})`],
+                ['claimed', 'Claimed'],
+                ['all', 'All'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setStatusFilter(key)}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold leading-[1.4] transition cursor-pointer ${
+                  statusFilter === key
+                    ? 'bg-white text-[#1E40AF] border border-[#D5E0F0]'
+                    : 'text-[#334155] hover:text-[#09152B]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {activeDlcCount > 0 && (
             <button
-              key={key}
               type="button"
-              onClick={() => setStatusFilter(key)}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold leading-[1.4] transition cursor-pointer ${
-                statusFilter === key
-                  ? 'bg-white text-[#1E40AF] border border-[#D5E0F0]'
-                  : 'text-[#334155] hover:text-[#09152B]'
-              }`}
+              onClick={handleSkipDlcs}
+              className="text-[11px] font-semibold text-[#1E40AF] hover:underline cursor-pointer shrink-0"
+              title="Skip all unowned DLC giveaways"
             >
-              {label}
+              Skip DLCs
             </button>
-          ))}
+          )}
         </nav>
+
+        {runNotice && (
+          <div className="mx-4 mb-2 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1.5 flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#1E40AF]">{runNotice}</span>
+            <button
+              type="button"
+              onClick={() => setRunNotice('')}
+              className="text-xs font-semibold text-[#1E40AF] hover:underline cursor-pointer"
+            >
+              OK
+            </button>
+          </div>
+        )}
 
         {/* Chunk 4: Clean Scannable Game Feed */}
         <main className="flex-1 overflow-y-auto px-4 pb-4 space-y-2 bg-[#F1F5FB]">

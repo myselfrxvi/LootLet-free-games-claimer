@@ -50,7 +50,9 @@
     "https://*.amazon.in/*",
     "https://itch.io/*",
     "https://*.itch.io/*",
-    "https://www.humblebundle.com/*"
+    "https://www.humblebundle.com/*",
+    "https://*.indiegala.com/*",
+    "https://freebies.indiegala.com/*"
   ],
   "content_scripts": [
     {
@@ -62,7 +64,9 @@
         "https://gaming.amazon.com/*",
         "https://*.itch.io/*",
         "https://itch.io/*",
-        "https://www.humblebundle.com/*"
+        "https://www.humblebundle.com/*",
+        "https://*.indiegala.com/*",
+        "https://freebies.indiegala.com/*"
       ],
       "js": ["content.js"],
       "all_frames": true,

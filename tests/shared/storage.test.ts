@@ -67,6 +67,7 @@ describe('storage repository', () => {
       'prime',
       'itch',
       'humble',
+      'indiegala',
     ]);
     expect(settings.pollIntervalMinutes).toBe(60);
     expect(settings.notificationsEnabled).toBe(true);

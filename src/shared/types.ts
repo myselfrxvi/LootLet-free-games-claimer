@@ -1,4 +1,4 @@
-export type StoreId = 'epic' | 'steam' | 'gog' | 'prime' | 'itch' | 'humble';
+export type StoreId = 'epic' | 'steam' | 'gog' | 'prime' | 'itch' | 'humble' | 'indiegala';
 
 export const ALL_STORES: readonly StoreId[] = [
   'epic',
@@ -7,6 +7,7 @@ export const ALL_STORES: readonly StoreId[] = [
   'prime',
   'itch',
   'humble',
+  'indiegala',
 ] as const;
 
 export const STORE_LABELS: Record<StoreId, string> = {
@@ -16,6 +17,7 @@ export const STORE_LABELS: Record<StoreId, string> = {
   prime: 'Prime Gaming',
   itch: 'itch.io',
   humble: 'Humble Bundle',
+  indiegala: 'IndieGala',
 };
 
 export type ItemKind = 'giveaway' | 'notable_free' | 'f2p';
@@ -41,6 +43,7 @@ export interface FreeGameItem {
   isDlc: boolean;
   endsAt: string | null;
   worth: string;
+  reviewPercent?: number;
   subIds?: string[];
   offerId?: string;
   redeemCode?: string;
@@ -82,6 +85,9 @@ export interface UserSettings {
   pollIntervalMinutes: number;
   notificationsEnabled: boolean;
   includeNotableFree: boolean;
+  skipDlcs: boolean;
+  minSteamReviewPercent: number;
+  autoClaimDirect: boolean;
 }
 
 export interface PersistedState {

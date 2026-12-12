@@ -38,12 +38,14 @@ export async function fetchSteamFreePromotions(
     const titleMatch = block.match(/<span[^>]*class="[^"]*title[^"]*"[^>]*>([\s\S]*?)<\/span>/i);
     const imgMatch = block.match(/<img[^>]*src="([^"]+)"/i);
     const priceMatch = block.match(/<div[^>]*class="[^"]*discount_original_price[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+    const reviewMatch = block.match(/data-tooltip-html="[^"]*?(\d+)%\s+of\s+the/i);
 
     const title = titleMatch ? decodeHtmlEntities(titleMatch[1].replace(/<[^>]+>/g, '')) : '';
     if (!title) continue;
 
     const storeUrl = `https://store.steampowered.com/app/${rawAppId}/`;
     const subIdMatch = match[0].match(/data-ds-packageid="(\d+)"/i);
+    const reviewPercent = reviewMatch?.[1] ? Number(reviewMatch[1]) : undefined;
 
     items.push({
       id: `steam:${rawAppId}`,
@@ -56,6 +58,7 @@ export async function fetchSteamFreePromotions(
       isDlc: false,
       endsAt: null,
       worth: priceMatch ? decodeHtmlEntities(priceMatch[1].replace(/<[^>]+>/g, '')) : '100% Off',
+      reviewPercent,
       subIds: subIdMatch?.[1] ? [subIdMatch[1]] : undefined,
       status: 'unclaimed',
     });

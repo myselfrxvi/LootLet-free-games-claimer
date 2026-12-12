@@ -117,6 +117,13 @@ describe('queueRunner & notifier', () => {
         checkSession: async () => ({ store: 'humble', loggedIn: false, loginUrl: '' }),
         claimDirect: async () => ({ status: 'needs_action' }),
       },
+      indiegala: {
+        store: 'indiegala',
+        loginUrl: '',
+        supportsDirectClaim: true,
+        checkSession: async () => ({ store: 'indiegala', loggedIn: false, loginUrl: '' }),
+        claimDirect: async () => ({ status: 'needs_action' }),
+      },
     };
 
     const summary = await runTwoPassClaimQueue(
@@ -293,5 +300,52 @@ describe('queueRunner & notifier', () => {
     expect(state.items.some((i) => i.id === 'steam:active-1')).toBe(true);
     // Claimed item + revealed key survives in claimHistory
     expect(state.claimHistory.find((i) => i.id === 'prime:expired-1')?.redeemCode).toBe('GOG-KEEP-ME');
+  });
+
+  it('autoClaimDirect automatically claims silent stores during refreshAndSync when enabled', async () => {
+    const storage = createMemoryStorage();
+    await saveSettings({ autoClaimDirect: true }, storage);
+    const setBadgeText = vi.fn(async () => {});
+    const createNotification = vi.fn(async () => {});
+
+    await refreshAndSync({
+      storage,
+      setBadgeText,
+      createNotification,
+      getAdapterFn: () => ({
+        store: 'steam',
+        loginUrl: '',
+        supportsDirectClaim: true,
+        checkSession: async () => ({ store: 'steam', loggedIn: true, loginUrl: '' }),
+        claimDirect: async () => ({ status: 'claimed', message: 'Auto-claimed' }),
+      }),
+      fetchFn: async (input) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('gamerpower')) {
+          return new Response(
+            JSON.stringify([
+              {
+                id: 901,
+                title: 'Auto Claimed Game',
+                worth: '$19.99',
+                thumbnail: '',
+                open_giveaway_url: 'https://www.gamerpower.com/open/auto',
+                giveaway_url: 'https://store.steampowered.com/app/901/',
+                platforms: 'Steam',
+                type: 'Game',
+                end_date: '2026-12-28 00:00:00',
+                status: 'Active',
+              },
+            ]),
+            { status: 200 },
+          );
+        }
+        return new Response(JSON.stringify({ success: 1, results_html: '' }), { status: 200 });
+      },
+    });
+
+    const state = await loadState(storage);
+    expect(state.items.find((i) => i.id === 'steam:901')?.status).toBe('claimed');
+    expect(setBadgeText).toHaveBeenLastCalledWith('');
   });
 });

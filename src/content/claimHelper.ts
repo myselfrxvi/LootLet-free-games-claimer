@@ -147,8 +147,35 @@ function renderStatusBanner(
   }
 }
 
+async function syncEpicFreeGamesHub(): Promise<void> {
+  if (
+    window.location.hostname !== 'store.epicgames.com' ||
+    !window.location.pathname.includes('/free-games')
+  ) {
+    return;
+  }
+  const ownedSlugs: string[] = [];
+  const links = Array.from(document.querySelectorAll('a[href*="/p/"]'));
+  for (const link of links) {
+    const text = (link.textContent ?? '').toLowerCase();
+    if (!text.includes('in library')) continue;
+    const href = link.getAttribute('href') ?? '';
+    const slug = href.match(/\/p\/([^/?#]+)/i)?.[1];
+    if (slug) ownedSlugs.push(slug);
+  }
+  if (ownedSlugs.length > 0) {
+    await chrome.runtime.sendMessage({ type: 'EPIC_OWNERSHIP_SYNC', ownedSlugs }).catch(() => {});
+  }
+}
+
 async function runGuidedCheck(): Promise<void> {
   if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
+
+  if (window === window.top) {
+    window.setTimeout(() => {
+      void syncEpicFreeGamesHub();
+    }, 1500);
+  }
 
   const context = (await chrome.runtime
     .sendMessage({ type: 'GET_ACTIVE_TAB_CLAIM_CONTEXT' })
