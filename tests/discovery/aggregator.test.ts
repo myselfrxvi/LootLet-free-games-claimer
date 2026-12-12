@@ -187,6 +187,38 @@ describe('discovery engine', () => {
     expect(items[2].isDlc).toBe(true);
   });
 
+  it('detectStore does not misclassify titles containing "Steam" and prioritizes Prime over GOG keys', async () => {
+    const gpData = [
+      {
+        id: 301,
+        title: 'SteamWorld Dig (Epic Games) Giveaway',
+        worth: '$9.99',
+        thumbnail: 'https://gp.com/swd.jpg',
+        open_giveaway_url: 'https://www.gamerpower.com/open/swd',
+        giveaway_url: 'https://store.epicgames.com/en-US/p/steamworld-dig',
+        platforms: 'PC, Epic Games Store',
+        type: 'Game',
+        end_date: '2026-12-20 00:00:00',
+        status: 'Active',
+      },
+      {
+        id: 302,
+        title: 'Classic RPG (Prime Gaming / GOG) Giveaway',
+        worth: '$14.99',
+        thumbnail: 'https://gp.com/rpg.jpg',
+        open_giveaway_url: 'https://www.gamerpower.com/open/rpg-prime',
+        giveaway_url: 'https://gaming.amazon.com/claims/classic-rpg',
+        platforms: 'PC, Prime Gaming, GOG',
+        type: 'Game',
+        end_date: '2026-12-22 00:00:00',
+        status: 'Active',
+      },
+    ];
+
+    const items = await fetchGamerPowerGiveaways(async () => jsonResponse(gpData));
+    expect(items.map((i) => i.store)).toEqual(['epic', 'prime']);
+  });
+
   it('deduplicates across feeds, prunes expired items, respects settings, and separates F2P catalog', async () => {
     const fakeFetch: typeof fetch = async (input) => {
       const url = typeof input === 'string' ? input : input.toString();

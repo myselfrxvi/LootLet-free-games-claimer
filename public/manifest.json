@@ -27,8 +27,7 @@
     "storage",
     "cookies",
     "notifications",
-    "tabs",
-    "scripting"
+    "tabs"
   ],
   "host_permissions": [
     "https://www.gamerpower.com/*",
@@ -56,6 +55,7 @@
     {
       "matches": [
         "https://store.epicgames.com/*",
+        "https://www.epicgames.com/*",
         "https://store.steampowered.com/*",
         "https://www.gog.com/*",
         "https://gaming.amazon.com/*",

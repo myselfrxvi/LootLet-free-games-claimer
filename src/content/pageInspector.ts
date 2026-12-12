@@ -11,15 +11,18 @@ export type PageInspection =
   | { kind: 'ready_to_click'; buttonText: string }
   | { kind: 'idle' };
 
-const CLAIMED_PHRASES = [
+const EXPLICIT_CLAIMED_PHRASES = [
   'thank you for your order',
   'order confirmed',
+  'added to your account',
+  'successfully claimed',
+];
+
+const FALLBACK_CLAIMED_PHRASES = [
   'in library',
   'already in your library',
   'already owned',
   'you own this game',
-  'added to your account',
-  'successfully claimed',
 ];
 
 const SAFE_CLAIM_BUTTON_LABELS = [
@@ -51,7 +54,7 @@ export function inspectPageState(signals: PageSignals): PageInspection {
   }
 
   const lowerBody = signals.bodyText.toLowerCase();
-  if (CLAIMED_PHRASES.some((phrase) => lowerBody.includes(phrase))) {
+  if (EXPLICIT_CLAIMED_PHRASES.some((phrase) => lowerBody.includes(phrase))) {
     return { kind: 'claimed' };
   }
 
@@ -60,6 +63,11 @@ export function inspectPageState(signals: PageSignals): PageInspection {
     if (SAFE_CLAIM_BUTTON_LABELS.includes(normalized)) {
       return { kind: 'ready_to_click', buttonText: label.trim() };
     }
+  }
+
+  // Only treat generic library ownership text as claimed when no claim button exists on the page
+  if (FALLBACK_CLAIMED_PHRASES.some((phrase) => lowerBody.includes(phrase))) {
+    return { kind: 'claimed' };
   }
 
   return { kind: 'idle' };

@@ -73,8 +73,8 @@ describe('direct-capable store adapters', () => {
       expect(postCall?.body).toContain('sessionid=sess-abc');
     });
 
-    it('returns skipped when DLC requires unowned base game', async () => {
-      const result = await steamAdapter.claimDirect(
+    it('returns skipped when DLC requires unowned base game (HTML or Steam JSON purchaseresultdetail 24)', async () => {
+      const htmlResult = await steamAdapter.claimDirect(
         makeItem({ isDlc: true, subIds: ['888111'] }),
         {
           cookieReader: makeCookieReader({
@@ -90,8 +90,47 @@ describe('direct-capable store adapters', () => {
         },
       );
 
-      expect(result.status).toBe('skipped');
-      expect(result.actionReason).toBe('Requires base game');
+      expect(htmlResult.status).toBe('skipped');
+      expect(htmlResult.actionReason).toBe('Requires base game');
+
+      const jsonResult = await steamAdapter.claimDirect(
+        makeItem({ isDlc: true, subIds: ['888112'] }),
+        {
+          cookieReader: makeCookieReader({
+            'store.steampowered.com': [
+              { name: 'steamLoginSecure', value: 'token-123' },
+              { name: 'sessionid', value: 'sess-abc' },
+            ],
+          }),
+          fetchFn: async () =>
+            new Response(JSON.stringify({ success: 2, purchaseresultdetail: 24 }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+        },
+      );
+
+      expect(jsonResult.status).toBe('skipped');
+      expect(jsonResult.actionReason).toBe('Requires base game');
+
+      const rateLimited = await steamAdapter.claimDirect(
+        makeItem({ subIds: ['888113'] }),
+        {
+          cookieReader: makeCookieReader({
+            'store.steampowered.com': [
+              { name: 'steamLoginSecure', value: 'token-123' },
+              { name: 'sessionid', value: 'sess-abc' },
+            ],
+          }),
+          fetchFn: async () =>
+            new Response(JSON.stringify({ success: 2, purchaseresultdetail: 53 }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+        },
+      );
+
+      expect(rateLimited.status).toBe('failed');
     });
 
     it('detects already owned packages cleanly', async () => {
@@ -114,6 +153,26 @@ describe('direct-capable store adapters', () => {
   });
 
   describe('gogAdapter', () => {
+    it('requires gog-al cookie for session and rejects anonymous gog_lc or false-positive text', async () => {
+      const anonSession = await gogAdapter.checkSession({
+        cookieReader: makeCookieReader({
+          'gog.com': [{ name: 'gog_lc', value: 'US_USD_en-US' }],
+        }),
+      });
+      expect(anonSession.loggedIn).toBe(false);
+
+      const errorClaim = await gogAdapter.claimDirect(
+        makeItem({ id: 'gog:freebie', store: 'gog', claimUrl: 'https://www.gog.com/giveaway/claim' }),
+        {
+          cookieReader: makeCookieReader({
+            'gog.com': [{ name: 'gog-al', value: 'auth-cookie' }],
+          }),
+          fetchFn: async () => new Response(JSON.stringify({ message: 'No active giveaway' }), { status: 200 }),
+        },
+      );
+      expect(errorClaim.status).toBe('needs_action');
+    });
+
     it('claims active GOG giveaway via /giveaway/claim when authenticated', async () => {
       const result = await gogAdapter.claimDirect(
         makeItem({ id: 'gog:freebie', store: 'gog', claimUrl: 'https://www.gog.com/giveaway/claim' }),

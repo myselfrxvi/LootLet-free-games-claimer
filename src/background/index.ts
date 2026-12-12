@@ -13,7 +13,7 @@ import {
 } from '../shared/storage';
 import type { RuntimeMessage, StateSnapshot } from '../shared/messaging';
 import { syncBadgeAndNotify } from './notifier';
-import { refreshAndSync, runTwoPassClaimQueue } from './queueRunner';
+import { ensureQueueRecovered, refreshAndSync, runTwoPassClaimQueue } from './queueRunner';
 
 const POLL_ALARM_NAME = 'fgc_poll_feeds';
 const TAB_CONTEXT_KEY = 'fgc_active_tab_claims';
@@ -73,6 +73,7 @@ async function openActionTabForItem(itemId: string): Promise<number | null> {
 }
 
 async function buildSnapshot(): Promise<StateSnapshot> {
+  await ensureQueueRecovered();
   const [state, settings, queue, sessions] = await Promise.all([
     loadState(),
     loadSettings(),
@@ -148,8 +149,11 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
       }
       case 'ADD_CUSTOM_F2P': {
         const custom = createCustomSteamF2PItem(message.appOrSubId, message.title);
-        const state = await loadState();
-        await saveF2PItems([...state.f2pItems, custom]);
+        if (custom) {
+          const state = await loadState();
+          const withoutDup = state.f2pItems.filter((i) => i.id !== custom.id);
+          await saveF2PItems([...withoutDup, custom]);
+        }
         sendResponse(await buildSnapshot());
         return;
       }
@@ -211,6 +215,9 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
           actionReason: undefined,
           claimedAt: message.status === 'claimed' ? new Date().toISOString() : undefined,
         });
+        if (sender.tab?.id !== undefined && message.status === 'claimed') {
+          await removeTabClaimItem(sender.tab.id);
+        }
         const state = await loadState();
         await syncBadgeAndNotify(state.items);
         sendResponse({ ok: true });

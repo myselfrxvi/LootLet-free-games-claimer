@@ -63,8 +63,24 @@ describe('popup viewModel', () => {
       storeFilter: 'all',
       statusFilter: 'needs_action',
       includeNotableFree: true,
+      now,
     });
     expect(needsAction.map((i) => i.id)).toEqual(['epic:action']);
+  });
+
+  it('excludes expired giveaways from unclaimed feed', () => {
+    const items: FreeGameItem[] = [
+      makeItem({ id: 'epic:expired', store: 'epic', endsAt: '2026-12-10T00:00:00.000Z', status: 'unclaimed' }),
+      makeItem({ id: 'epic:live', store: 'epic', endsAt: '2026-12-15T00:00:00.000Z', status: 'unclaimed' }),
+    ];
+
+    const filtered = filterAndSortFeed(items, {
+      storeFilter: 'all',
+      statusFilter: 'unclaimed',
+      includeNotableFree: true,
+      now,
+    });
+    expect(filtered.map((i) => i.id)).toEqual(['epic:live']);
   });
 
   it('formats remaining time cleanly', () => {

@@ -16,6 +16,7 @@ export interface StorageAreaLike {
 const STORAGE_KEYS = {
   items: 'fgc_items',
   f2pItems: 'fgc_f2p_items',
+  claimHistory: 'fgc_claim_history',
   seenIds: 'fgc_seen_ids',
   lastRefreshedAt: 'fgc_last_refreshed_at',
   discoveryErrors: 'fgc_discovery_errors',
@@ -44,6 +45,19 @@ const PRESERVED_STATUSES = new Set<ClaimStatus>([
   'skipped',
 ]);
 
+const HISTORY_STATUSES = new Set<ClaimStatus>(['claimed', 'already_owned']);
+
+let storageLock: Promise<void> = Promise.resolve();
+
+function withStorageLock<T>(fn: () => Promise<T>): Promise<T> {
+  const next = storageLock.then(fn, fn);
+  storageLock = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
+}
+
 function getDefaultStorage(): StorageAreaLike {
   if (typeof chrome !== 'undefined' && chrome.storage?.local) {
     return chrome.storage.local;
@@ -51,15 +65,35 @@ function getDefaultStorage(): StorageAreaLike {
   throw new Error('chrome.storage.local is not available in this environment');
 }
 
+function upsertHistoryList(history: FreeGameItem[], candidates: FreeGameItem[]): FreeGameItem[] {
+  const byId = new Map(history.map((item) => [item.id, item]));
+  for (const item of candidates) {
+    if (!HISTORY_STATUSES.has(item.status)) continue;
+    const prev = byId.get(item.id);
+    byId.set(item.id, {
+      ...prev,
+      ...item,
+      redeemCode: item.redeemCode ?? prev?.redeemCode,
+      redeemStore: item.redeemStore ?? prev?.redeemStore,
+      redeemUrl: item.redeemUrl ?? prev?.redeemUrl,
+      redeemStatus: item.redeemStatus ?? prev?.redeemStatus,
+      claimedAt: item.claimedAt ?? prev?.claimedAt ?? new Date().toISOString(),
+    });
+  }
+  return Array.from(byId.values());
+}
+
 function mergeDiscoveredItems(
   existing: FreeGameItem[],
   incoming: FreeGameItem[],
+  history: FreeGameItem[] = [],
 ): FreeGameItem[] {
   const existingById = new Map(existing.map((item) => [item.id, item]));
+  const historyById = new Map(history.map((item) => [item.id, item]));
   const merged: FreeGameItem[] = [];
 
   for (const next of incoming) {
-    const prev = existingById.get(next.id);
+    const prev = existingById.get(next.id) ?? historyById.get(next.id);
     if (!prev) {
       merged.push(next);
       continue;
@@ -68,11 +102,16 @@ function mergeDiscoveredItems(
     const preserveStatus = PRESERVED_STATUSES.has(prev.status);
     merged.push({
       ...next,
-      status: preserveStatus ? prev.status : next.status === 'unclaimed' && prev.status === 'needs_action' ? prev.status : next.status,
-      actionReason: preserveStatus || prev.status === 'needs_action' ? prev.actionReason : next.actionReason,
+      status:
+        preserveStatus || (next.status === 'unclaimed' && prev.status === 'needs_action')
+          ? prev.status
+          : next.status,
+      actionReason:
+        preserveStatus || prev.status === 'needs_action' ? prev.actionReason : next.actionReason,
       redeemCode: prev.redeemCode ?? next.redeemCode,
       redeemStore: prev.redeemStore ?? next.redeemStore,
       redeemUrl: prev.redeemUrl ?? next.redeemUrl,
+      redeemStatus: prev.redeemStatus ?? next.redeemStatus,
       claimedAt: prev.claimedAt ?? next.claimedAt,
       subIds: next.subIds?.length ? next.subIds : prev.subIds,
     });
@@ -81,11 +120,15 @@ function mergeDiscoveredItems(
   return merged;
 }
 
-export async function loadSettings(storage: StorageAreaLike = getDefaultStorage()): Promise<UserSettings> {
+export async function loadSettings(
+  storage: StorageAreaLike = getDefaultStorage(),
+): Promise<UserSettings> {
   const data = await storage.get(STORAGE_KEYS.settings);
   const raw = data[STORAGE_KEYS.settings] as Partial<UserSettings> | undefined;
   return {
-    enabledStores: Array.isArray(raw?.enabledStores) ? raw.enabledStores : [...DEFAULT_SETTINGS.enabledStores],
+    enabledStores: Array.isArray(raw?.enabledStores)
+      ? raw.enabledStores
+      : [...DEFAULT_SETTINGS.enabledStores],
     pollIntervalMinutes:
       typeof raw?.pollIntervalMinutes === 'number'
         ? raw.pollIntervalMinutes
@@ -105,16 +148,17 @@ export async function saveSettings(
   patch: Partial<UserSettings>,
   storage: StorageAreaLike = getDefaultStorage(),
 ): Promise<UserSettings> {
-  const current = await loadSettings(storage);
-  const next: UserSettings = {
-    ...current,
-    ...patch,
-  };
-  await storage.set({ [STORAGE_KEYS.settings]: next });
-  return next;
+  return withStorageLock(async () => {
+    const current = await loadSettings(storage);
+    const next: UserSettings = { ...current, ...patch };
+    await storage.set({ [STORAGE_KEYS.settings]: next });
+    return next;
+  });
 }
 
-export async function loadQueue(storage: StorageAreaLike = getDefaultStorage()): Promise<QueueState> {
+export async function loadQueue(
+  storage: StorageAreaLike = getDefaultStorage(),
+): Promise<QueueState> {
   const data = await storage.get(STORAGE_KEYS.queue);
   const raw = data[STORAGE_KEYS.queue] as Partial<QueueState> | undefined;
   return {
@@ -128,23 +172,39 @@ export async function saveQueue(
   queue: QueueState,
   storage: StorageAreaLike = getDefaultStorage(),
 ): Promise<void> {
-  await storage.set({ [STORAGE_KEYS.queue]: queue });
+  return withStorageLock(async () => {
+    await storage.set({ [STORAGE_KEYS.queue]: queue });
+  });
 }
 
-export async function loadState(storage: StorageAreaLike = getDefaultStorage()): Promise<PersistedState> {
+export async function loadState(
+  storage: StorageAreaLike = getDefaultStorage(),
+): Promise<PersistedState> {
   const data = await storage.get([
     STORAGE_KEYS.items,
     STORAGE_KEYS.f2pItems,
+    STORAGE_KEYS.claimHistory,
     STORAGE_KEYS.seenIds,
     STORAGE_KEYS.lastRefreshedAt,
     STORAGE_KEYS.discoveryErrors,
   ]);
+  const items = Array.isArray(data[STORAGE_KEYS.items])
+    ? (data[STORAGE_KEYS.items] as FreeGameItem[])
+    : [];
+  const f2pItems = Array.isArray(data[STORAGE_KEYS.f2pItems])
+    ? (data[STORAGE_KEYS.f2pItems] as FreeGameItem[])
+    : [];
+  const storedHistory = Array.isArray(data[STORAGE_KEYS.claimHistory])
+    ? (data[STORAGE_KEYS.claimHistory] as FreeGameItem[])
+    : [];
+
   return {
-    items: Array.isArray(data[STORAGE_KEYS.items]) ? (data[STORAGE_KEYS.items] as FreeGameItem[]) : [],
-    f2pItems: Array.isArray(data[STORAGE_KEYS.f2pItems])
-      ? (data[STORAGE_KEYS.f2pItems] as FreeGameItem[])
+    items,
+    f2pItems,
+    claimHistory: upsertHistoryList(storedHistory, [...items, ...f2pItems]),
+    seenIds: Array.isArray(data[STORAGE_KEYS.seenIds])
+      ? (data[STORAGE_KEYS.seenIds] as string[])
       : [],
-    seenIds: Array.isArray(data[STORAGE_KEYS.seenIds]) ? (data[STORAGE_KEYS.seenIds] as string[]) : [],
     lastRefreshedAt:
       typeof data[STORAGE_KEYS.lastRefreshedAt] === 'string'
         ? (data[STORAGE_KEYS.lastRefreshedAt] as string)
@@ -160,39 +220,52 @@ export async function saveItems(
   storage: StorageAreaLike = getDefaultStorage(),
   meta?: { lastRefreshedAt?: string; discoveryErrors?: string[]; seenIds?: string[] },
 ): Promise<FreeGameItem[]> {
-  const current = await loadState(storage);
-  const merged = mergeDiscoveredItems(current.items, incoming);
-  const payload: Record<string, unknown> = {
-    [STORAGE_KEYS.items]: merged,
-  };
-  if (meta?.lastRefreshedAt !== undefined) {
-    payload[STORAGE_KEYS.lastRefreshedAt] = meta.lastRefreshedAt;
-  }
-  if (meta?.discoveryErrors !== undefined) {
-    payload[STORAGE_KEYS.discoveryErrors] = meta.discoveryErrors;
-  }
-  if (meta?.seenIds !== undefined) {
-    payload[STORAGE_KEYS.seenIds] = meta.seenIds;
-  }
-  await storage.set(payload);
-  return merged;
+  return withStorageLock(async () => {
+    const current = await loadState(storage);
+    const merged = mergeDiscoveredItems(current.items, incoming, current.claimHistory);
+    const nextHistory = upsertHistoryList(current.claimHistory, [...current.items, ...merged]);
+    const payload: Record<string, unknown> = {
+      [STORAGE_KEYS.items]: merged,
+      [STORAGE_KEYS.claimHistory]: nextHistory,
+    };
+    if (meta?.lastRefreshedAt !== undefined) {
+      payload[STORAGE_KEYS.lastRefreshedAt] = meta.lastRefreshedAt;
+    }
+    if (meta?.discoveryErrors !== undefined) {
+      payload[STORAGE_KEYS.discoveryErrors] = meta.discoveryErrors;
+    }
+    if (meta?.seenIds !== undefined) {
+      payload[STORAGE_KEYS.seenIds] = meta.seenIds;
+    }
+    await storage.set(payload);
+    return merged;
+  });
 }
 
 export async function saveF2PItems(
   incoming: FreeGameItem[],
   storage: StorageAreaLike = getDefaultStorage(),
 ): Promise<FreeGameItem[]> {
-  const current = await loadState(storage);
-  const merged = mergeDiscoveredItems(current.f2pItems, incoming);
-  await storage.set({ [STORAGE_KEYS.f2pItems]: merged });
-  return merged;
+  return withStorageLock(async () => {
+    const current = await loadState(storage);
+    const dedupedIncoming = Array.from(new Map(incoming.map((i) => [i.id, i])).values());
+    const merged = mergeDiscoveredItems(current.f2pItems, dedupedIncoming, current.claimHistory);
+    const nextHistory = upsertHistoryList(current.claimHistory, merged);
+    await storage.set({
+      [STORAGE_KEYS.f2pItems]: merged,
+      [STORAGE_KEYS.claimHistory]: nextHistory,
+    });
+    return merged;
+  });
 }
 
 export async function saveSeenIds(
   seenIds: string[],
   storage: StorageAreaLike = getDefaultStorage(),
 ): Promise<void> {
-  await storage.set({ [STORAGE_KEYS.seenIds]: Array.from(new Set(seenIds)) });
+  return withStorageLock(async () => {
+    await storage.set({ [STORAGE_KEYS.seenIds]: Array.from(new Set(seenIds)) });
+  });
 }
 
 export async function updateItem(
@@ -200,62 +273,76 @@ export async function updateItem(
   patch: Partial<FreeGameItem>,
   storage: StorageAreaLike = getDefaultStorage(),
 ): Promise<FreeGameItem | null> {
-  const state = await loadState(storage);
-  let updated: FreeGameItem | null = null;
+  return withStorageLock(async () => {
+    const state = await loadState(storage);
+    let updated: FreeGameItem | null = null;
 
-  const nextItems = state.items.map((item) => {
-    if (item.id !== id) return item;
-    updated = { ...item, ...patch };
+    const nextItems = state.items.map((item) => {
+      if (item.id !== id) return item;
+      updated = { ...item, ...patch };
+      return updated;
+    });
+
+    if (updated) {
+      const nextHistory = upsertHistoryList(state.claimHistory, [updated]);
+      await storage.set({
+        [STORAGE_KEYS.items]: nextItems,
+        [STORAGE_KEYS.claimHistory]: nextHistory,
+      });
+      return updated;
+    }
+
+    const nextF2P = state.f2pItems.map((item) => {
+      if (item.id !== id) return item;
+      updated = { ...item, ...patch };
+      return updated;
+    });
+
+    if (updated) {
+      const nextHistory = upsertHistoryList(state.claimHistory, [updated]);
+      await storage.set({
+        [STORAGE_KEYS.f2pItems]: nextF2P,
+        [STORAGE_KEYS.claimHistory]: nextHistory,
+      });
+    }
     return updated;
   });
-
-  if (updated) {
-    await storage.set({ [STORAGE_KEYS.items]: nextItems });
-    return updated;
-  }
-
-  const nextF2P = state.f2pItems.map((item) => {
-    if (item.id !== id) return item;
-    updated = { ...item, ...patch };
-    return updated;
-  });
-
-  if (updated) {
-    await storage.set({ [STORAGE_KEYS.f2pItems]: nextF2P });
-  }
-  return updated;
 }
 
 export async function resetStaleClaiming(
   storage: StorageAreaLike = getDefaultStorage(),
 ): Promise<void> {
-  const [state, queue] = await Promise.all([loadState(storage), loadQueue(storage)]);
-  const resetList = (list: FreeGameItem[]) =>
-    list.map((item) =>
-      item.status === 'claiming' || item.status === 'queued'
-        ? { ...item, status: 'unclaimed' as const }
-        : item,
-    );
+  return withStorageLock(async () => {
+    const [state, queue] = await Promise.all([loadState(storage), loadQueue(storage)]);
+    const resetList = (list: FreeGameItem[]) =>
+      list.map((item) =>
+        item.status === 'claiming' || item.status === 'queued'
+          ? { ...item, status: 'unclaimed' as const }
+          : item,
+      );
 
-  await storage.set({
-    [STORAGE_KEYS.items]: resetList(state.items),
-    [STORAGE_KEYS.f2pItems]: resetList(state.f2pItems),
-    [STORAGE_KEYS.queue]: {
-      ...queue,
-      isRunning: false,
-      currentItemId: null,
-      pendingIds: [],
-    },
+    await storage.set({
+      [STORAGE_KEYS.items]: resetList(state.items),
+      [STORAGE_KEYS.f2pItems]: resetList(state.f2pItems),
+      [STORAGE_KEYS.queue]: {
+        ...queue,
+        isRunning: false,
+        currentItemId: null,
+        pendingIds: [],
+      },
+    });
   });
 }
 
 export async function clearDiscoveryCache(
   storage: StorageAreaLike = getDefaultStorage(),
 ): Promise<void> {
-  await storage.set({
-    [STORAGE_KEYS.items]: [],
-    [STORAGE_KEYS.seenIds]: [],
-    [STORAGE_KEYS.lastRefreshedAt]: null,
-    [STORAGE_KEYS.discoveryErrors]: [],
+  return withStorageLock(async () => {
+    await storage.set({
+      [STORAGE_KEYS.items]: [],
+      [STORAGE_KEYS.seenIds]: [],
+      [STORAGE_KEYS.lastRefreshedAt]: null,
+      [STORAGE_KEYS.discoveryErrors]: [],
+    });
   });
 }

@@ -24,7 +24,7 @@ export async function fetchGogFreePromotions(
 
   const title = bannerMatch[1].trim();
   const url = bannerMatch[2].trim();
-  const slug = url.split('/game/')[1]?.split(/[?#]/)[0] || 'giveaway';
+  const slug = (url.split('/game/')[1]?.split(/[?#]/)[0] ?? '').replace(/\/+$/, '') || 'giveaway';
 
   return [
     {

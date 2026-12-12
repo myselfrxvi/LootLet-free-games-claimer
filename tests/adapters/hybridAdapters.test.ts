@@ -111,6 +111,18 @@ describe('hybrid store adapters and page inspector', () => {
       inspectPageState({
         hasCaptcha: false,
         hasLoginForm: false,
+        bodyText: 'Base game is In Library. Complete purchase below.',
+        candidateButtons: ['Get'],
+      }),
+    ).toEqual({
+      kind: 'ready_to_click',
+      buttonText: 'Get',
+    });
+
+    expect(
+      inspectPageState({
+        hasCaptcha: false,
+        hasLoginForm: false,
         bodyText: 'Free 100% off',
         candidateButtons: ['Get', 'Add to Wishlist'],
       }),

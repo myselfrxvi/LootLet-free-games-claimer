@@ -25,6 +25,15 @@ export function App() {
 
   useEffect(() => {
     void loadSnapshot();
+    if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+      const listener = (_changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+        if (area === 'local') {
+          void loadSnapshot();
+        }
+      };
+      chrome.storage.onChanged.addListener(listener);
+      return () => chrome.storage.onChanged.removeListener(listener);
+    }
   }, [loadSnapshot]);
 
   const handleRefresh = async () => {
@@ -41,21 +50,33 @@ export function App() {
     setSnapshot((prev) =>
       prev ? { ...prev, queue: { ...prev.queue, isRunning: true, mode: 'giveaways' } } : prev,
     );
-    const data = await sendRuntimeMessage<StateSnapshot>({ type: 'START_CLAIM_ALL' });
-    setSnapshot(data);
+    try {
+      const data = await sendRuntimeMessage<StateSnapshot>({ type: 'START_CLAIM_ALL' });
+      setSnapshot(data);
+    } catch {
+      await loadSnapshot();
+    }
   };
 
   const handleClaimAllF2P = async () => {
     setSnapshot((prev) =>
       prev ? { ...prev, queue: { ...prev.queue, isRunning: true, mode: 'f2p' } } : prev,
     );
-    const data = await sendRuntimeMessage<StateSnapshot>({ type: 'START_F2P_VAULT' });
-    setSnapshot(data);
+    try {
+      const data = await sendRuntimeMessage<StateSnapshot>({ type: 'START_F2P_VAULT' });
+      setSnapshot(data);
+    } catch {
+      await loadSnapshot();
+    }
   };
 
   const handleClaimOne = async (itemId: string) => {
-    const data = await sendRuntimeMessage<StateSnapshot>({ type: 'CLAIM_ONE', itemId });
-    setSnapshot(data);
+    try {
+      const data = await sendRuntimeMessage<StateSnapshot>({ type: 'CLAIM_ONE', itemId });
+      setSnapshot(data);
+    } catch {
+      await loadSnapshot();
+    }
   };
 
   const handleMarkStatus = async (itemId: string, status: ClaimStatus) => {
@@ -239,6 +260,7 @@ export function App() {
             <GameCard
               key={item.id}
               item={item}
+              queueRunning={snapshot.queue.isRunning}
               onClaimOne={handleClaimOne}
               onOpenActionTab={handleOpenActionTab}
               onMarkStatus={handleMarkStatus}

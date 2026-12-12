@@ -29,10 +29,20 @@ const CURATED_STEAM_F2P: readonly SteamF2PEntry[] = [
   { appId: '2507950', title: 'Delta Force' },
 ];
 
-export function createCustomSteamF2PItem(appOrSubId: string, label?: string): FreeGameItem {
+export function createCustomSteamF2PItem(appOrSubId: string, label?: string): FreeGameItem | null {
   const clean = appOrSubId.trim();
-  const isSub = clean.toLowerCase().startsWith('sub:');
-  const numeric = clean.replace(/^sub:/i, '');
+  if (!clean) return null;
+
+  const subUrlMatch = clean.match(/store\.steampowered\.com\/sub\/(\d+)/i);
+  const appUrlMatch = clean.match(/store\.steampowered\.com\/app\/(\d+)/i);
+  const isSub = clean.toLowerCase().startsWith('sub:') || Boolean(subUrlMatch);
+  const numeric =
+    subUrlMatch?.[1] ?? appUrlMatch?.[1] ?? clean.replace(/^sub:/i, '').trim();
+
+  if (!/^\d+$/.test(numeric)) {
+    return null;
+  }
+
   const url = isSub
     ? `https://store.steampowered.com/sub/${numeric}/`
     : `https://store.steampowered.com/app/${numeric}/`;

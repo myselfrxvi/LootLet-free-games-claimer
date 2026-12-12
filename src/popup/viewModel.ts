@@ -6,6 +6,7 @@ export interface FeedFilterOptions {
   storeFilter: StoreId | 'all';
   statusFilter: StatusFilter;
   includeNotableFree: boolean;
+  now?: Date;
 }
 
 const STATUS_PRIORITY: Record<FreeGameItem['status'], number> = {
@@ -23,10 +24,17 @@ export function filterAndSortFeed(
   items: FreeGameItem[],
   options: FeedFilterOptions,
 ): FreeGameItem[] {
+  const nowMs = (options.now ?? new Date()).getTime();
+
   const filtered = items.filter((item) => {
     if (item.kind === 'f2p') return false;
     if (item.kind === 'notable_free' && !options.includeNotableFree) return false;
     if (options.storeFilter !== 'all' && item.store !== options.storeFilter) return false;
+
+    const isExpired = Boolean(item.endsAt && Date.parse(item.endsAt) <= nowMs);
+    if (isExpired && (options.statusFilter === 'unclaimed' || options.statusFilter === 'needs_action')) {
+      return false;
+    }
 
     if (options.statusFilter === 'unclaimed') {
       return item.status === 'unclaimed' || item.status === 'claiming' || item.status === 'queued' || item.status === 'failed';

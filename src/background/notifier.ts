@@ -30,10 +30,16 @@ const defaultCreateNotification = async (options: {
 export function countUnclaimedPrimary(
   items: FreeGameItem[],
   includeNotableFree: boolean,
+  now: Date = new Date(),
 ): FreeGameItem[] {
+  const nowMs = now.getTime();
   return items.filter((item) => {
     if (item.kind === 'f2p') return false;
     if (item.kind === 'notable_free' && !includeNotableFree) return false;
+    if (item.endsAt) {
+      const endMs = Date.parse(item.endsAt);
+      if (!Number.isNaN(endMs) && endMs <= nowMs) return false;
+    }
     return item.status === 'unclaimed' || item.status === 'needs_action';
   });
 }

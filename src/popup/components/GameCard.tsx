@@ -4,6 +4,7 @@ import { formatTimeRemaining } from '../viewModel';
 
 interface GameCardProps {
   item: FreeGameItem;
+  queueRunning?: boolean;
   onClaimOne: (itemId: string) => void;
   onOpenActionTab: (itemId: string) => void;
   onMarkStatus: (itemId: string, status: ClaimStatus) => void;
@@ -23,6 +24,7 @@ const STATUS_STYLES: Record<ClaimStatus, { label: string; cls: string }> = {
 
 export function GameCard({
   item,
+  queueRunning = false,
   onClaimOne,
   onOpenActionTab,
   onMarkStatus,
@@ -83,11 +85,13 @@ export function GameCard({
           <span>{formatTimeRemaining(item.endsAt)}</span>
         </div>
 
-        {item.actionReason && item.status !== 'claimed' && item.status !== 'already_owned' && (
-          <p className="mt-1 text-[10px] text-amber-300/90 truncate" title={item.actionReason}>
-            {item.actionReason}
-          </p>
-        )}
+        {item.actionReason &&
+          ((item.status !== 'claimed' && item.status !== 'already_owned') ||
+            item.redeemStatus === 'pending_manual') && (
+            <p className="mt-1 text-[10px] text-amber-300/90 truncate" title={item.actionReason}>
+              {item.actionReason}
+            </p>
+          )}
 
         {item.redeemCode && (
           <div className="mt-1.5 flex items-center gap-1.5 bg-slate-950/80 border border-slate-800 rounded-md px-2 py-1">
@@ -125,8 +129,9 @@ export function GameCard({
           ) : canClaim ? (
             <button
               type="button"
+              disabled={queueRunning}
               onClick={() => onClaimOne(item.id)}
-              className="px-2 py-1 rounded-md bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-semibold cursor-pointer"
+              className="px-2 py-1 rounded-md bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 text-[11px] font-semibold cursor-pointer"
             >
               Claim
             </button>

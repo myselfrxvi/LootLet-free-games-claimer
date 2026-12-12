@@ -5,11 +5,8 @@ const GOG_LOGIN_URL = 'https://www.gog.com/';
 const GOG_GIVEAWAY_CLAIM_URL = 'https://www.gog.com/giveaway/claim';
 
 function hasGogSession(cookies: Array<{ name: string; value: string }>): boolean {
-  return Boolean(
-    findCookie(cookies, 'gog-al') ||
-      findCookie(cookies, 'gog_us') ||
-      findCookie(cookies, 'gog_lc'),
-  );
+  // gog_lc is an anonymous locale/currency cookie; gog-al is the authenticated session token
+  return Boolean(findCookie(cookies, 'gog-al'));
 }
 
 export async function redeemGogKey(code: string, deps?: AdapterDeps): Promise<ClaimResult> {
@@ -46,7 +43,14 @@ export async function redeemGogKey(code: string, deps?: AdapterDeps): Promise<Cl
           redeemUrl,
         };
       }
-      if (!lower.includes('captcha') && !lower.includes('login')) {
+      if (
+        !lower.includes('captcha') &&
+        !lower.includes('login') &&
+        !lower.includes('sign in') &&
+        !lower.includes('invalid') &&
+        !lower.includes('error') &&
+        (lower.includes('"success":true') || lower.includes('redeemed'))
+      ) {
         return {
           status: 'claimed',
           message: 'Redeemed on GOG',
@@ -101,11 +105,28 @@ export const gogAdapter: StoreAdapter = {
       headers: { Accept: 'application/json' },
     });
 
-    const text = (await res.text()).toLowerCase();
+    const rawText = await res.text();
+    const text = rawText.toLowerCase();
     if (res.status === 409 || text.includes('already claimed') || text.includes('already owned')) {
       return { status: 'already_owned', message: 'Already claimed on GOG' };
     }
-    if (res.ok && !text.includes('login') && !text.includes('captcha')) {
+
+    const hasExplicitError =
+      text.includes('no active giveaway') ||
+      text.includes('login') ||
+      text.includes('sign in') ||
+      text.includes('log in') ||
+      text.includes('captcha') ||
+      text.includes('error');
+    const hasPositiveClaim =
+      text === '{}' ||
+      text.includes('"status":"ok"') ||
+      text.includes('"status": "ok"') ||
+      text.includes('"claimed":true') ||
+      text.includes('"claimed": true') ||
+      text.includes('has been added');
+
+    if (res.ok && !hasExplicitError && hasPositiveClaim) {
       return { status: 'claimed', message: 'Claimed on GOG' };
     }
 

@@ -46,6 +46,7 @@ export interface FreeGameItem {
   redeemCode?: string;
   redeemStore?: StoreId | string;
   redeemUrl?: string;
+  redeemStatus?: 'redeemed' | 'pending_manual';
   actionReason?: string;
   claimedAt?: string;
   status: ClaimStatus;
@@ -65,6 +66,7 @@ export interface ClaimResult {
   redeemCode?: string;
   redeemStore?: StoreId | string;
   redeemUrl?: string;
+  redeemStatus?: 'redeemed' | 'pending_manual';
 }
 
 export interface QueueState {
@@ -85,6 +87,7 @@ export interface UserSettings {
 export interface PersistedState {
   items: FreeGameItem[];
   f2pItems: FreeGameItem[];
+  claimHistory: FreeGameItem[];
   seenIds: string[];
   lastRefreshedAt: string | null;
   discoveryErrors: string[];

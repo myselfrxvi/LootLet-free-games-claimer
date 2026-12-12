@@ -85,11 +85,15 @@ export async function refreshDiscoveryFeeds(
 
     if (dedupedById.has(targetId) && preferExisting) {
       const prev = dedupedById.get(targetId)!;
-      // Enrich missing fields (e.g. endsAt or subIds) without overwriting native title/image
+      // Enrich missing fields (e.g. imageUrl, endsAt, worth, subIds) without overwriting native title
       dedupedById.set(targetId, {
         ...prev,
+        imageUrl: prev.imageUrl || item.imageUrl,
         endsAt: prev.endsAt ?? item.endsAt,
-        worth: prev.worth !== 'Free' && prev.worth !== '100% Off' ? prev.worth : item.worth,
+        worth:
+          prev.worth !== 'Free' && prev.worth !== '100% Off' && prev.worth !== 'Giveaway'
+            ? prev.worth
+            : item.worth,
         subIds: prev.subIds?.length ? prev.subIds : item.subIds,
       });
       return;

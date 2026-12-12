@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runTwoPassClaimQueue, refreshAndSync } from '../../src/background/queueRunner';
+import { ensureQueueRecovered, runTwoPassClaimQueue, refreshAndSync } from '../../src/background/queueRunner';
 import { syncBadgeAndNotify, type NotifierDeps } from '../../src/background/notifier';
 import {
   loadQueue,
   loadState,
   saveF2PItems,
   saveItems,
+  saveQueue,
   saveSettings,
   type StorageAreaLike,
 } from '../../src/shared/storage';
@@ -230,5 +231,67 @@ describe('queueRunner & notifier', () => {
     const state = await loadState(storage);
     expect(state.items.some((i) => i.title === 'Fresh Giveaway')).toBe(true);
     expect(setBadgeText).toHaveBeenLastCalledWith('1');
+  });
+
+  it('recovers stale isRunning queue after MV3 worker termination without refresh', async () => {
+    const storage = createMemoryStorage();
+    await saveItems([makeItem({ id: 'steam:99', store: 'steam', status: 'claiming' })], storage);
+    await saveQueue(
+      {
+        isRunning: true,
+        mode: 'giveaways',
+        currentItemId: 'steam:99',
+        pendingIds: ['steam:99'],
+        lastRunAt: '2026-12-12T10:00:00.000Z',
+      },
+      storage,
+    );
+
+    await ensureQueueRecovered(storage);
+
+    const queue = await loadQueue(storage);
+    const state = await loadState(storage);
+    expect(queue.isRunning).toBe(false);
+    expect(state.items[0].status).toBe('unclaimed');
+  });
+
+  it('preserves claimHistory and Prime keys even after giveaway expires or feeds fail', async () => {
+    const storage = createMemoryStorage();
+    await saveItems(
+      [
+        makeItem({
+          id: 'prime:expired-1',
+          store: 'prime',
+          title: 'Expired Prime Game',
+          status: 'claimed',
+          redeemCode: 'GOG-KEEP-ME',
+          redeemStore: 'gog',
+          redeemUrl: 'https://www.gog.com/redeem/GOG-KEEP-ME',
+          endsAt: '2026-12-01T00:00:00.000Z',
+        }),
+        makeItem({
+          id: 'steam:active-1',
+          store: 'steam',
+          title: 'Active Steam Game',
+          status: 'unclaimed',
+          endsAt: '2026-12-28T00:00:00.000Z',
+        }),
+      ],
+      storage,
+    );
+
+    // Simulate transient network failure across feeds
+    await refreshAndSync({
+      storage,
+      setBadgeText: vi.fn(async () => {}),
+      createNotification: vi.fn(async () => {}),
+      fetchFn: async () => new Response('Server error', { status: 500 }),
+    });
+
+    const state = await loadState(storage);
+    // Unexpired item is NOT wiped by transient feed error
+    expect(state.items.some((i) => i.id === 'steam:active-1')).toBe(true);
+    // Claimed item + revealed key survives in claimHistory
+    expect(state.claimHistory.find((i) => i.id === 'prime:expired-1')?.redeemCode).toBe('GOG-KEEP-ME');
   });
 });

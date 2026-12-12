@@ -11,6 +11,8 @@ const AMAZON_COOKIE_TARGETS = [
   { url: 'https://www.amazon.co.uk/' },
   { url: 'https://www.amazon.de/' },
   { url: 'https://www.amazon.ca/' },
+  { url: 'https://www.amazon.fr/' },
+  { url: 'https://www.amazon.co.jp/' },
   { url: 'https://www.amazon.in/' },
 ];
 
@@ -146,26 +148,30 @@ export const primeAdapter: StoreAdapter = {
     const target = detectThirdPartyStore(claimData.redemptionInstructions ?? '', code);
     if (target.store === 'gog') {
       const gogResult = await redeemGogKey(code, deps);
+      const redeemed = gogResult.status === 'claimed' || gogResult.status === 'already_owned';
       // Offer was claimed on Prime regardless of whether GOG auto-redeem succeeded;
       // preserve redeemCode & redeemUrl so user has 1-click Redeem in popup.
       return {
         status: 'claimed',
-        message:
-          gogResult.status === 'claimed'
-            ? 'Claimed on Prime & auto-redeemed on GOG'
-            : 'Claimed on Prime — click Redeem to claim key on GOG',
+        message: redeemed
+          ? 'Claimed on Prime & auto-redeemed on GOG'
+          : 'Claimed on Prime — click Redeem to claim key on GOG',
+        actionReason: redeemed ? undefined : 'Key saved — click Redeem on GOG',
         redeemCode: code,
         redeemStore: 'gog',
         redeemUrl: target.redeemUrl,
+        redeemStatus: redeemed ? 'redeemed' : 'pending_manual',
       };
     }
 
     return {
       status: 'claimed',
       message: 'Claimed on Prime Gaming — redemption key saved',
+      actionReason: 'Key saved — click Redeem to activate',
       redeemCode: code,
       redeemStore: target.store,
       redeemUrl: target.redeemUrl,
+      redeemStatus: 'pending_manual',
     };
   },
 };

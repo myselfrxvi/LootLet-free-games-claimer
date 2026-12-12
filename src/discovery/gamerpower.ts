@@ -15,14 +15,33 @@ interface GamerPowerRaw {
   status?: string;
 }
 
+function detectStoreFromUrl(urlStr?: string): StoreId | null {
+  if (!urlStr) return null;
+  try {
+    const host = new URL(urlStr).hostname.toLowerCase();
+    if (host.includes('gaming.amazon.com')) return 'prime';
+    if (host.includes('epicgames.com')) return 'epic';
+    if (host.includes('steampowered.com')) return 'steam';
+    if (host.includes('gog.com')) return 'gog';
+    if (host === 'itch.io' || host.endsWith('.itch.io')) return 'itch';
+    if (host.includes('humblebundle.com')) return 'humble';
+  } catch {
+    // Invalid URL falls back to platform string
+  }
+  return null;
+}
+
 function detectStore(raw: GamerPowerRaw): StoreId | null {
-  const haystack = `${raw.platforms ?? ''} ${raw.giveaway_url ?? ''} ${raw.title}`.toLowerCase();
-  if (haystack.includes('epic games') || haystack.includes('epicgames.com')) return 'epic';
-  if (haystack.includes('steam') || haystack.includes('steampowered.com')) return 'steam';
-  if (haystack.includes('gog')) return 'gog';
-  if (haystack.includes('prime gaming') || haystack.includes('gaming.amazon')) return 'prime';
-  if (haystack.includes('itch.io') || haystack.includes('itchio')) return 'itch';
-  if (haystack.includes('humble')) return 'humble';
+  const fromUrl = detectStoreFromUrl(raw.giveaway_url);
+  if (fromUrl) return fromUrl;
+
+  const platforms = (raw.platforms ?? '').toLowerCase();
+  if (platforms.includes('prime gaming') || platforms.includes('amazon')) return 'prime';
+  if (platforms.includes('epic games')) return 'epic';
+  if (platforms.includes('steam')) return 'steam';
+  if (platforms.includes('gog')) return 'gog';
+  if (platforms.includes('itch.io') || platforms.includes('itchio')) return 'itch';
+  if (platforms.includes('humble')) return 'humble';
   return null;
 }
 

@@ -31,7 +31,15 @@ function findClickableButtons(): HTMLButtonElement[] {
   );
 }
 
+let lastRenderKey = '';
+
 function renderStatusBanner(message: string, itemId: string, showConfirmButton: boolean): void {
+  const nextKey = `${itemId}|${showConfirmButton}|${message}`;
+  if (nextKey === lastRenderKey && document.getElementById(BANNER_ID)) {
+    return;
+  }
+  lastRenderKey = nextKey;
+
   let banner = document.getElementById(BANNER_ID);
   if (!banner) {
     banner = document.createElement('div');

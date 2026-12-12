@@ -5,6 +5,7 @@ import { ALL_STORES, STORE_LABELS, type StoreId, type UserSettings } from '../sh
 export function OptionsApp() {
   const [snapshot, setSnapshot] = useState<StateSnapshot | null>(null);
   const [savedMsg, setSavedMsg] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
     void sendRuntimeMessage<StateSnapshot>({ type: 'GET_STATE' }).then(setSnapshot);
@@ -36,9 +37,7 @@ export function OptionsApp() {
     void updateSettings({ enabledStores: nextStores });
   };
 
-  const claimedHistory = [...state.items, ...state.f2pItems].filter(
-    (i) => i.status === 'claimed' || i.status === 'already_owned',
-  );
+  const claimedHistory = state.claimHistory;
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 py-8 px-4">
@@ -155,18 +154,40 @@ export function OptionsApp() {
               {claimedHistory.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between rounded-lg bg-slate-950/70 border border-slate-800 px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-3 rounded-lg bg-slate-950/70 border border-slate-800 px-3 py-2 text-xs"
                 >
-                  <div>
+                  <div className="min-w-0 flex items-center flex-wrap gap-2">
                     <span className="font-medium">{item.title}</span>
-                    <span className="text-slate-400 ml-2">({STORE_LABELS[item.store]})</span>
+                    <span className="text-slate-400">({STORE_LABELS[item.store]})</span>
                     {item.redeemCode && (
-                      <code className="ml-2 text-emerald-300 font-mono text-[11px]">
-                        {item.redeemCode}
-                      </code>
+                      <>
+                        <code className="text-emerald-300 font-mono text-[11px]">
+                          {item.redeemCode}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard.writeText(item.redeemCode!);
+                            setCopiedId(item.id);
+                            setTimeout(() => setCopiedId(null), 1500);
+                          }}
+                          className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200 cursor-pointer"
+                        >
+                          {copiedId === item.id ? 'Copied' : 'Copy'}
+                        </button>
+                        {item.redeemUrl && (
+                          <button
+                            type="button"
+                            onClick={() => void chrome.tabs.create({ url: item.redeemUrl!, active: true })}
+                            className="px-1.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-[10px] text-slate-950 font-semibold cursor-pointer"
+                          >
+                            Redeem
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
-                  <span className="text-emerald-300 text-[11px]">
+                  <span className="shrink-0 text-emerald-300 text-[11px]">
                     {item.status === 'already_owned' ? 'Owned' : 'Claimed'}
                   </span>
                 </div>
