@@ -1,0 +1,66 @@
+export interface PageSignals {
+  hasCaptcha: boolean;
+  hasLoginForm: boolean;
+  bodyText: string;
+  candidateButtons: string[];
+}
+
+export type PageInspection =
+  | { kind: 'captcha_or_login'; reason: string }
+  | { kind: 'claimed' }
+  | { kind: 'ready_to_click'; buttonText: string }
+  | { kind: 'idle' };
+
+const CLAIMED_PHRASES = [
+  'thank you for your order',
+  'order confirmed',
+  'in library',
+  'already in your library',
+  'already owned',
+  'you own this game',
+  'added to your account',
+  'successfully claimed',
+];
+
+const SAFE_CLAIM_BUTTON_LABELS = [
+  'get',
+  'get it free',
+  'claim',
+  'claim game',
+  'claim now',
+  'add to account',
+  'add to library',
+  'place order',
+  'get free game',
+  'download or claim',
+];
+
+export function inspectPageState(signals: PageSignals): PageInspection {
+  // Hard boundary: never click or interact when a CAPTCHA or login gate is present
+  if (signals.hasCaptcha) {
+    return {
+      kind: 'captcha_or_login',
+      reason: 'Verification challenge detected — please complete it manually in this tab.',
+    };
+  }
+  if (signals.hasLoginForm) {
+    return {
+      kind: 'captcha_or_login',
+      reason: 'Sign in required — please sign in to continue claiming.',
+    };
+  }
+
+  const lowerBody = signals.bodyText.toLowerCase();
+  if (CLAIMED_PHRASES.some((phrase) => lowerBody.includes(phrase))) {
+    return { kind: 'claimed' };
+  }
+
+  for (const label of signals.candidateButtons) {
+    const normalized = label.trim().toLowerCase();
+    if (SAFE_CLAIM_BUTTON_LABELS.includes(normalized)) {
+      return { kind: 'ready_to_click', buttonText: label.trim() };
+    }
+  }
+
+  return { kind: 'idle' };
+}
