@@ -1,4 +1,5 @@
 import type { FreeGameItem, StoreId } from '../shared/types';
+import { fetchWithTimeout } from '../shared/http';
 
 const GAMERPOWER_GIVEAWAYS_URL = 'https://www.gamerpower.com/api/giveaways';
 
@@ -84,7 +85,7 @@ function buildDeterministicId(store: StoreId, raw: GamerPowerRaw, targetUrl: str
 export async function fetchGamerPowerGiveaways(
   fetchFn: typeof fetch = fetch,
 ): Promise<FreeGameItem[]> {
-  const res = await fetchFn(GAMERPOWER_GIVEAWAYS_URL);
+  const res = await fetchWithTimeout(fetchFn, GAMERPOWER_GIVEAWAYS_URL);
   if (!res.ok) {
     throw new Error(`GamerPower feed failed with HTTP ${res.status}`);
   }

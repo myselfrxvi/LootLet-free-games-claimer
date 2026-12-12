@@ -33,6 +33,7 @@ export function GameCard({
   onOpenUrl,
 }: GameCardProps) {
   const [copied, setCopied] = useState(false);
+  const [imgError, setImgError] = useState(false);
   const badge = STATUS_STYLES[item.status];
   const canClaim =
     item.status === 'unclaimed' || item.status === 'failed' || item.status === 'needs_action';
@@ -48,12 +49,13 @@ export function GameCard({
   return (
     <div className="rounded-xl border border-[#DCE5F2] bg-white p-2.5 flex gap-2.5 hover:border-[#93C5FD] transition">
       <div className="w-20 h-14 rounded-lg overflow-hidden bg-[#EEF3FB] border border-[#DCE5F2] shrink-0 flex items-center justify-center">
-        {item.imageUrl ? (
+        {item.imageUrl && !imgError ? (
           <img
             src={item.imageUrl}
             alt={item.title}
             className="w-full h-full object-cover"
             loading="lazy"
+            onError={() => setImgError(true)}
           />
         ) : (
           <span className="text-[10px] font-bold uppercase text-[#1D4ED8]">{item.store}</span>

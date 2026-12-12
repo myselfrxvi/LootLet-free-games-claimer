@@ -1,4 +1,5 @@
 import type { FreeGameItem } from '../shared/types';
+import { fetchWithTimeout } from '../shared/http';
 
 const EPIC_FREE_PROMOS_URL =
   'https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=US&allowCountries=US';
@@ -55,7 +56,7 @@ export async function fetchEpicFreePromotions(
   fetchFn: typeof fetch = fetch,
   now: Date = new Date(),
 ): Promise<FreeGameItem[]> {
-  const res = await fetchFn(EPIC_FREE_PROMOS_URL);
+  const res = await fetchWithTimeout(fetchFn, EPIC_FREE_PROMOS_URL);
   if (!res.ok) {
     throw new Error(`Epic feed failed with HTTP ${res.status}`);
   }

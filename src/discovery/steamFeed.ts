@@ -1,4 +1,5 @@
 import type { FreeGameItem } from '../shared/types';
+import { fetchWithTimeout } from '../shared/http';
 
 const STEAM_FREE_PROMOS_URL =
   'https://store.steampowered.com/search/results/?maxprice=free&category1=998&specials=1&ndl=1&json=1';
@@ -17,7 +18,7 @@ function decodeHtmlEntities(text: string): string {
 export async function fetchSteamFreePromotions(
   fetchFn: typeof fetch = fetch,
 ): Promise<FreeGameItem[]> {
-  const res = await fetchFn(STEAM_FREE_PROMOS_URL);
+  const res = await fetchWithTimeout(fetchFn, STEAM_FREE_PROMOS_URL);
   if (!res.ok) {
     throw new Error(`Steam feed failed with HTTP ${res.status}`);
   }

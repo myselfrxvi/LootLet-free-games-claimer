@@ -1,11 +1,12 @@
 import type { FreeGameItem } from '../shared/types';
+import { fetchWithTimeout } from '../shared/http';
 
 const GOG_HOME_URL = 'https://www.gog.com/en';
 
 export async function fetchGogFreePromotions(
   fetchFn: typeof fetch = fetch,
 ): Promise<FreeGameItem[]> {
-  const res = await fetchFn(GOG_HOME_URL);
+  const res = await fetchWithTimeout(fetchFn, GOG_HOME_URL);
   if (!res.ok) {
     throw new Error(`GOG feed failed with HTTP ${res.status}`);
   }
