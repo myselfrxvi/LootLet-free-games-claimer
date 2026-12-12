@@ -22,10 +22,15 @@ export function OptionsApp() {
   const { settings, state } = snapshot;
 
   const updateSettings = async (patch: Partial<UserSettings>) => {
-    const next = await sendRuntimeMessage<StateSnapshot>({ type: 'SAVE_SETTINGS', patch });
-    setSnapshot(next);
-    setSavedMsg('Saved');
-    setTimeout(() => setSavedMsg(''), 1500);
+    setSavedMsg('Saving...');
+    try {
+      const next = await sendRuntimeMessage<StateSnapshot>({ type: 'SAVE_SETTINGS', patch });
+      setSnapshot(next);
+      setSavedMsg('Saved');
+      setTimeout(() => setSavedMsg(''), 1500);
+    } catch {
+      setSavedMsg('Error saving');
+    }
   };
 
   const toggleStore = (store: StoreId) => {
@@ -44,7 +49,7 @@ export function OptionsApp() {
       <div className="max-w-2xl mx-auto space-y-6">
         <header className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold">Free Games Claimer — Settings</h1>
+            <h1 className="text-xl font-bold">LootLet — Settings</h1>
             <p className="text-xs text-slate-400 mt-1">
               Configure storefronts, background polling, notifications, and claim history.
             </p>

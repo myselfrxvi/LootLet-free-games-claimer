@@ -16,19 +16,44 @@ async function resolveSteamSubIds(item: FreeGameItem, fetchFn: typeof fetch): Pr
   const res = await fetchFn(`https://store.steampowered.com/app/${appId}/`, {
     credentials: 'include',
   });
-  if (!res.ok) return [];
-
-  const html = await res.text();
   const matches = new Set<string>();
-  for (const m of html.matchAll(/AddFreeLicense\s*\(\s*(\d+)/gi)) {
-    if (m[1]) matches.add(m[1]);
-  }
-  // Only inspect form subid inputs if AddFreeLicense didn't match AND page has a free action
-  if (matches.size === 0 && /add_to_cart|free\s*to\s*play|free\s*promotion/i.test(html)) {
-    for (const m of html.matchAll(/name="subid"\s+value="(\d+)"/gi)) {
+  if (res.ok) {
+    const html = await res.text();
+    for (const m of html.matchAll(/AddFreeLicense\s*\(\s*(\d+)/gi)) {
       if (m[1]) matches.add(m[1]);
     }
+    // Only inspect form subid inputs if AddFreeLicense didn't match AND page has a free action
+    if (matches.size === 0 && /add_to_cart|free\s*to\s*play|free\s*promotion/i.test(html)) {
+      for (const m of html.matchAll(/name="subid"\s+value="(\d+)"/gi)) {
+        if (m[1]) matches.add(m[1]);
+      }
+    }
   }
+
+  // Fallback to Steam appdetails JSON when HTML hits agecheck or hides package IDs
+  if (matches.size === 0) {
+    try {
+      const apiRes = await fetchFn(
+        `https://store.steampowered.com/api/appdetails?appids=${appId}`,
+        { credentials: 'include' },
+      );
+      if (apiRes.ok) {
+        const json = (await apiRes.json()) as Record<
+          string,
+          { success?: boolean; data?: { is_free?: boolean; packages?: number[] } }
+        >;
+        const entry = json[appId];
+        if (entry?.success && entry.data?.packages?.length) {
+          for (const pkgId of entry.data.packages) {
+            matches.add(String(pkgId));
+          }
+        }
+      }
+    } catch {
+      // Ignore appdetails fallback errors
+    }
+  }
+
   return Array.from(matches);
 }
 

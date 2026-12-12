@@ -65,8 +65,8 @@ export async function syncBadgeAndNotify(
       const firstTitle = newlyDiscovered[0].title;
       const title =
         newlyDiscovered.length === 1
-          ? `New Free Game: ${firstTitle}`
-          : `${newlyDiscovered.length} New Free Games Available`;
+          ? `LootLet: ${firstTitle}`
+          : `LootLet: ${newlyDiscovered.length} New Free Games`;
       const message =
         newlyDiscovered.length === 1
           ? `Claim ${firstTitle} (${newlyDiscovered[0].store.toUpperCase()}) now.`

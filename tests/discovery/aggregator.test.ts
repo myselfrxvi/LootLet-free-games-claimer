@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fetchEpicFreePromotions } from '../../src/discovery/epicFeed';
 import { fetchGamerPowerGiveaways } from '../../src/discovery/gamerpower';
 import { fetchSteamFreePromotions } from '../../src/discovery/steamFeed';
-import { getF2PVaultCatalog } from '../../src/discovery/f2pCatalog';
+import { createCustomSteamF2PItem, getF2PVaultCatalog } from '../../src/discovery/f2pCatalog';
 import { refreshDiscoveryFeeds } from '../../src/discovery/aggregator';
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -110,6 +110,27 @@ describe('discovery engine', () => {
       worth: '$14.99',
       url: 'https://store.steampowered.com/app/440120/',
     });
+  });
+
+  it('decodes numeric HTML entities in Steam search titles and validates custom F2P IDs/URLs', async () => {
+    const searchPayload = {
+      success: 1,
+      results_html: `
+        <a href="https://store.steampowered.com/app/555111/" data-ds-appid="555111">
+          <span class="title">Hero&#039;s Quest &#x26; Magic</span>
+        </a>
+      `,
+    };
+    const items = await fetchSteamFreePromotions(async () => jsonResponse(searchPayload));
+    expect(items[0].title).toBe("Hero's Quest & Magic");
+
+    expect(createCustomSteamF2PItem('https://store.steampowered.com/app/730/CounterStrike_2/')?.id).toBe(
+      'steam:f2p-730',
+    );
+    expect(createCustomSteamF2PItem('https://store.steampowered.com/sub/123456/')?.subIds).toEqual([
+      '123456',
+    ]);
+    expect(createCustomSteamF2PItem('not-a-valid-id')).toBeNull();
   });
 
   it('filters GamerPower giveaways to games/DLCs only and excludes loot and betas', async () => {

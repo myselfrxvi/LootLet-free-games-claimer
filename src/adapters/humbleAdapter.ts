@@ -31,7 +31,7 @@ export const humbleAdapter: StoreAdapter = {
       const res = await fetchFn(item.claimUrl, { credentials: 'include' });
       if (res.ok) {
         const html = (await res.text()).toLowerCase();
-        if (html.includes('already own') || html.includes('redeem your key')) {
+        if (html.includes('product is already in your account') || html.includes('you already own this')) {
           return { status: 'already_owned', message: 'Already claimed on Humble Bundle' };
         }
       }

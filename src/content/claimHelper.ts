@@ -1,6 +1,7 @@
-import { inspectPageState } from './pageInspector';
+import { pickNextAutoClickLabel } from './pageInspector';
+import type { ActiveTabClaimContext } from '../shared/messaging';
 
-const BANNER_ID = 'fgc-guided-claim-banner';
+const BANNER_ID = 'lootlet-guided-claim-banner';
 
 function detectCaptchaElement(): boolean {
   const selectors = [
@@ -33,8 +34,12 @@ function findClickableButtons(): HTMLButtonElement[] {
 
 let lastRenderKey = '';
 
-function renderStatusBanner(message: string, itemId: string, showConfirmButton: boolean): void {
-  const nextKey = `${itemId}|${showConfirmButton}|${message}`;
+function renderStatusBanner(
+  message: string,
+  itemId: string,
+  options: { showConfirmButton: boolean; remainingPendingCount: number },
+): void {
+  const nextKey = `${itemId}|${options.showConfirmButton}|${options.remainingPendingCount}|${message}`;
   if (nextKey === lastRenderKey && document.getElementById(BANNER_ID)) {
     return;
   }
@@ -67,13 +72,19 @@ function renderStatusBanner(message: string, itemId: string, showConfirmButton: 
 
   banner.textContent = '';
   const title = document.createElement('div');
-  title.style.fontWeight = '600';
-  title.textContent = 'Free Games Claimer';
+  title.style.fontWeight = '700';
+  title.style.color = '#38bdf8';
+  title.textContent = 'LootLet';
   const body = document.createElement('div');
   body.textContent = message;
   banner.append(title, body);
 
-  if (showConfirmButton) {
+  const actions = document.createElement('div');
+  actions.style.display = 'flex';
+  actions.style.gap = '8px';
+  actions.style.flexWrap = 'wrap';
+
+  if (options.showConfirmButton) {
     const btn = document.createElement('button');
     btn.textContent = 'Mark as Claimed';
     Object.assign(btn.style, {
@@ -84,17 +95,51 @@ function renderStatusBanner(message: string, itemId: string, showConfirmButton: 
       padding: '6px 10px',
       fontWeight: '600',
       cursor: 'pointer',
-      alignSelf: 'flex-start',
     });
     btn.addEventListener('click', () => {
-      chrome.runtime.sendMessage({
-        type: 'CONTENT_CLAIM_EVENT',
-        itemId,
-        status: 'claimed',
-      });
-      banner?.remove();
+      void (async () => {
+        const res = (await chrome.runtime
+          .sendMessage({
+            type: 'CONTENT_CLAIM_EVENT',
+            itemId,
+            status: 'claimed',
+          })
+          .catch(() => null)) as { remainingPendingCount?: number } | null;
+
+        const nextCount = res?.remainingPendingCount ?? options.remainingPendingCount;
+        if (nextCount > 0) {
+          renderStatusBanner(`Claimed! ${nextCount} more pending game(s) ready.`, itemId, {
+            showConfirmButton: false,
+            remainingPendingCount: nextCount,
+          });
+        } else {
+          banner?.remove();
+        }
+      })();
     });
-    banner.appendChild(btn);
+    actions.appendChild(btn);
+  }
+
+  if (options.remainingPendingCount > 0 && !options.showConfirmButton) {
+    const nextBtn = document.createElement('button');
+    nextBtn.textContent = `Next Pending (${options.remainingPendingCount})`;
+    Object.assign(nextBtn.style, {
+      background: '#f59e0b',
+      color: '#0f172a',
+      border: 'none',
+      borderRadius: '6px',
+      padding: '6px 10px',
+      fontWeight: '700',
+      cursor: 'pointer',
+    });
+    nextBtn.addEventListener('click', () => {
+      void chrome.runtime.sendMessage({ type: 'OPEN_NEXT_ACTION_TAB' });
+    });
+    actions.appendChild(nextBtn);
+  }
+
+  if (actions.childElementCount > 0) {
+    banner.appendChild(actions);
   }
 }
 
@@ -103,49 +148,82 @@ async function runGuidedCheck(): Promise<void> {
 
   const context = (await chrome.runtime
     .sendMessage({ type: 'GET_ACTIVE_TAB_CLAIM_CONTEXT' })
-    .catch(() => null)) as { itemId?: string } | null;
+    .catch(() => null)) as ActiveTabClaimContext | null;
 
   if (!context?.itemId) return;
-  const itemId = context.itemId;
-  let hasAutoClickedOnce = false;
+  const { itemId, claimUrl, awaitingLogin, remainingPendingCount } = context;
+
+  // After sign-in completes, redirect straight to the game's claim URL instead of sitting on store home
+  if (awaitingLogin && !detectLoginForm() && claimUrl && !window.location.href.startsWith(claimUrl)) {
+    await chrome.runtime.sendMessage({ type: 'CLEAR_AWAITING_LOGIN' }).catch(() => {});
+    window.location.assign(claimUrl);
+    return;
+  }
+
+  const clickedLabels = new Set<string>();
 
   const evaluate = () => {
     const buttons = findClickableButtons();
-    const inspection = inspectPageState({
-      hasCaptcha: detectCaptchaElement(),
-      hasLoginForm: detectLoginForm(),
-      bodyText: document.body?.innerText?.slice(0, 5000) ?? '',
-      candidateButtons: buttons.map((b) => b.innerText || b.textContent || ''),
-    });
+    const inspection = pickNextAutoClickLabel(
+      {
+        hasCaptcha: detectCaptchaElement(),
+        hasLoginForm: detectLoginForm(),
+        bodyText: document.body?.innerText?.slice(0, 5000) ?? '',
+        candidateButtons: buttons.map((b) => b.innerText || b.textContent || ''),
+      },
+      clickedLabels,
+    );
 
     if (inspection.kind === 'claimed') {
-      chrome.runtime.sendMessage({
-        type: 'CONTENT_CLAIM_EVENT',
-        itemId,
-        status: 'claimed',
-      });
-      renderStatusBanner('Game claimed! You can close this tab or continue.', itemId, false);
+      void (async () => {
+        const res = (await chrome.runtime
+          .sendMessage({
+            type: 'CONTENT_CLAIM_EVENT',
+            itemId,
+            status: 'claimed',
+          })
+          .catch(() => null)) as { remainingPendingCount?: number } | null;
+        const left = res?.remainingPendingCount ?? remainingPendingCount;
+        renderStatusBanner(
+          left > 0
+            ? `Claimed! ${left} more pending game(s) left.`
+            : 'Game claimed! You can close this tab.',
+          itemId,
+          { showConfirmButton: false, remainingPendingCount: left },
+        );
+      })();
       return true;
     }
 
     if (inspection.kind === 'captcha_or_login') {
-      renderStatusBanner(inspection.reason, itemId, true);
+      renderStatusBanner(inspection.reason, itemId, {
+        showConfirmButton: true,
+        remainingPendingCount,
+      });
       return false;
     }
 
-    if (inspection.kind === 'ready_to_click' && !hasAutoClickedOnce) {
+    if (inspection.kind === 'ready_to_click') {
       const targetBtn = buttons.find(
-        (b) => (b.innerText || b.textContent || '').trim().toLowerCase() === inspection.buttonText.toLowerCase(),
+        (b) =>
+          (b.innerText || b.textContent || '').trim().toLowerCase() ===
+          inspection.buttonText.toLowerCase(),
       );
       if (targetBtn) {
-        hasAutoClickedOnce = true;
-        renderStatusBanner(`Advancing "${inspection.buttonText}"...`, itemId, true);
+        clickedLabels.add(inspection.buttonText.trim().toLowerCase());
+        renderStatusBanner(`Advancing "${inspection.buttonText}"...`, itemId, {
+          showConfirmButton: true,
+          remainingPendingCount,
+        });
         targetBtn.click();
         return false;
       }
     }
 
-    renderStatusBanner('Complete checkout on this page, then click Mark as Claimed.', itemId, true);
+    renderStatusBanner('Complete checkout on this page, then click Mark as Claimed.', itemId, {
+      showConfirmButton: true,
+      remainingPendingCount,
+    });
     return false;
   };
 

@@ -72,3 +72,18 @@ export function inspectPageState(signals: PageSignals): PageInspection {
 
   return { kind: 'idle' };
 }
+
+export function pickNextAutoClickLabel(
+  signals: PageSignals,
+  alreadyClickedLabels: ReadonlySet<string>,
+): PageInspection {
+  const inspection = inspectPageState(signals);
+  if (inspection.kind !== 'ready_to_click') {
+    return inspection;
+  }
+  const key = inspection.buttonText.trim().toLowerCase();
+  if (alreadyClickedLabels.has(key)) {
+    return { kind: 'idle' };
+  }
+  return inspection;
+}

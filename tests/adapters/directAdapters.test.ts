@@ -133,6 +133,43 @@ describe('direct-capable store adapters', () => {
       expect(rateLimited.status).toBe('failed');
     });
 
+    it('falls back to Steam appdetails API when store HTML is age-gated', async () => {
+      const calls: string[] = [];
+      const result = await steamAdapter.claimDirect(makeItem({ id: 'steam:271590', url: 'https://store.steampowered.com/app/271590/' }), {
+        cookieReader: makeCookieReader({
+          'store.steampowered.com': [
+            { name: 'steamLoginSecure', value: 'token-123' },
+            { name: 'sessionid', value: 'sess-abc' },
+          ],
+        }),
+        fetchFn: async (input) => {
+          const url = typeof input === 'string' ? input : input.toString();
+          calls.push(url);
+          if (url.includes('/app/271590/')) {
+            return new Response('<html>Please enter your birth date (agecheck)</html>', { status: 200 });
+          }
+          if (url.includes('/api/appdetails?appids=271590')) {
+            return new Response(
+              JSON.stringify({
+                '271590': {
+                  success: true,
+                  data: { is_free: true, packages: [778899] },
+                },
+              }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
+            );
+          }
+          if (url.includes('/checkout/addfreelicense')) {
+            return new Response(JSON.stringify({ success: 1, purchaseresultdetail: 0 }), { status: 200 });
+          }
+          return new Response('', { status: 404 });
+        },
+      });
+
+      expect(result.status).toBe('claimed');
+      expect(calls.some((u) => u.includes('/api/appdetails?appids=271590'))).toBe(true);
+    });
+
     it('detects already owned packages cleanly', async () => {
       const result = await steamAdapter.claimDirect(makeItem({ subIds: ['888222'] }), {
         cookieReader: makeCookieReader({

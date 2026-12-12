@@ -35,37 +35,36 @@ export function StoreStrip({
       {visibleSessions.map((session) => {
         const selected = activeStore === session.store;
         return (
-          <div key={session.store} className="flex items-center">
+          <div
+            key={session.store}
+            className={`inline-flex items-center rounded-full text-[11px] font-medium transition ${
+              selected
+                ? 'bg-sky-500 text-slate-950 font-semibold'
+                : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700'
+            }`}
+          >
+            {session.loggedIn ? (
+              <span
+                title={`${STORE_LABELS[session.store]}: Connected`}
+                className="ml-2 w-2 h-2 rounded-full bg-emerald-400 shrink-0"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => onOpenLogin(session.loginUrl)}
+                title={`Sign in to ${STORE_LABELS[session.store]}`}
+                aria-label={`Sign in to ${STORE_LABELS[session.store]}`}
+                className="ml-1.5 p-0.5 rounded-full hover:bg-amber-400/20 cursor-pointer flex items-center justify-center"
+              >
+                <span className="w-2 h-2 rounded-full bg-amber-400 block" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onSelectStore(selected ? 'all' : session.store)}
-              title={
-                session.loggedIn
-                  ? `${STORE_LABELS[session.store]}: Connected`
-                  : `${STORE_LABELS[session.store]}: Not signed in (click dot to sign in)`
-              }
-              className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium transition cursor-pointer ${
-                selected
-                  ? 'bg-sky-500 text-slate-950 font-semibold'
-                  : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700'
-              }`}
+              className="pl-1.5 pr-2 py-1 cursor-pointer"
             >
-              <span
-                role="button"
-                tabIndex={-1}
-                onClick={(e) => {
-                  if (!session.loggedIn) {
-                    e.stopPropagation();
-                    onOpenLogin(session.loginUrl);
-                  }
-                }}
-                className={`w-2 h-2 rounded-full ${
-                  session.loggedIn
-                    ? 'bg-emerald-400'
-                    : 'bg-amber-400 hover:ring-2 hover:ring-amber-300'
-                }`}
-              />
-              <span>{STORE_LABELS[session.store]}</span>
+              {STORE_LABELS[session.store]}
             </button>
           </div>
         );

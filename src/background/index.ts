@@ -8,25 +8,33 @@ import {
   loadState,
   resetStaleClaiming,
   saveF2PItems,
+  saveItems,
   saveSettings,
   updateItem,
 } from '../shared/storage';
-import type { RuntimeMessage, StateSnapshot } from '../shared/messaging';
+import type { ActiveTabClaimContext, RuntimeMessage, StateSnapshot } from '../shared/messaging';
 import { syncBadgeAndNotify } from './notifier';
 import { ensureQueueRecovered, refreshAndSync, runTwoPassClaimQueue } from './queueRunner';
 
 const POLL_ALARM_NAME = 'fgc_poll_feeds';
 const TAB_CONTEXT_KEY = 'fgc_active_tab_claims';
 
-async function getTabClaimMap(): Promise<Record<string, string>> {
-  const data = await chrome.storage.local.get(TAB_CONTEXT_KEY);
-  const raw = data[TAB_CONTEXT_KEY];
-  return raw && typeof raw === 'object' ? (raw as Record<string, string>) : {};
+interface StoredTabClaimEntry {
+  itemId: string;
+  claimUrl: string;
+  awaitingLogin: boolean;
 }
 
-async function setTabClaimItem(tabId: number, itemId: string): Promise<void> {
+async function getTabClaimMap(): Promise<Record<string, StoredTabClaimEntry>> {
+  const data = await chrome.storage.local.get(TAB_CONTEXT_KEY);
+  const raw = data[TAB_CONTEXT_KEY];
+  if (!raw || typeof raw !== 'object') return {};
+  return raw as Record<string, StoredTabClaimEntry>;
+}
+
+async function setTabClaimEntry(tabId: number, entry: StoredTabClaimEntry): Promise<void> {
   const map = await getTabClaimMap();
-  map[String(tabId)] = itemId;
+  map[String(tabId)] = entry;
   await chrome.storage.local.set({ [TAB_CONTEXT_KEY]: map });
 }
 
@@ -56,17 +64,36 @@ async function openActionTabForItem(itemId: string): Promise<number | null> {
     state.items.find((i) => i.id === itemId) ?? state.f2pItems.find((i) => i.id === itemId);
   if (!item) return null;
 
+  // Reuse an already-open tab for the same item if it still exists
+  const map = await getTabClaimMap();
+  for (const [tabIdStr, entry] of Object.entries(map)) {
+    if (entry.itemId !== item.id) continue;
+    const existingTabId = Number(tabIdStr);
+    const existingTab = await chrome.tabs.get(existingTabId).catch(() => null);
+    if (existingTab?.id !== undefined) {
+      await chrome.tabs.update(existingTab.id, { active: true });
+      if (existingTab.windowId !== undefined) {
+        await chrome.windows.update(existingTab.windowId, { focused: true }).catch(() => {});
+      }
+      return existingTab.id;
+    }
+    await removeTabClaimItem(existingTabId);
+  }
+
   const adapter = getAdapter(item.store);
   const session = await adapter.checkSession();
-  const targetUrl = !session.loggedIn
-    ? session.loginUrl
-    : item.redeemUrl && item.status === 'claimed'
-      ? item.redeemUrl
-      : item.claimUrl || item.url;
+  const claimUrl =
+    item.redeemUrl && item.status === 'claimed' ? item.redeemUrl : item.claimUrl || item.url;
+  const awaitingLogin = !session.loggedIn;
+  const targetUrl = awaitingLogin ? session.loginUrl : claimUrl;
 
   const tab = await chrome.tabs.create({ url: targetUrl, active: true });
   if (tab.id !== undefined) {
-    await setTabClaimItem(tab.id, item.id);
+    await setTabClaimEntry(tab.id, {
+      itemId: item.id,
+      claimUrl,
+      awaitingLogin,
+    });
     return tab.id;
   }
   return null;
@@ -109,7 +136,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 });
 
 chrome.notifications.onClicked.addListener(() => {
-  void chrome.tabs.create({ url: chrome.runtime.getURL('src/options/index.html') });
+  void chrome.tabs.create({ url: chrome.runtime.getURL('src/popup/index.html') });
 });
 
 chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendResponse) => {
@@ -175,7 +202,8 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         await updateItem(message.itemId, {
           status: message.status,
           claimedAt: message.status === 'claimed' ? new Date().toISOString() : undefined,
-          actionReason: message.status === 'claimed' ? undefined : undefined,
+          actionReason: undefined,
+          redeemStatus: message.status === 'claimed' ? 'redeemed' : undefined,
         });
         const state = await loadState();
         await syncBadgeAndNotify(state.items);
@@ -187,9 +215,19 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         return;
       }
       case 'SAVE_SETTINGS': {
-        await saveSettings(message.patch);
+        const prevSettings = await loadSettings();
+        const nextSettings = await saveSettings(message.patch);
         await configurePollAlarm();
-        await refreshAndSync();
+        const storesChanged =
+          prevSettings.enabledStores.join(',') !== nextSettings.enabledStores.join(',');
+        const notableChanged =
+          prevSettings.includeNotableFree !== nextSettings.includeNotableFree;
+        if (storesChanged || notableChanged) {
+          await refreshAndSync();
+        } else {
+          const state = await loadState();
+          await syncBadgeAndNotify(state.items);
+        }
         sendResponse(await buildSnapshot());
         return;
       }
@@ -199,14 +237,46 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         sendResponse(await buildSnapshot());
         return;
       }
+      case 'DISMISS_ERRORS': {
+        const state = await loadState();
+        await saveItems(state.items, undefined, { discoveryErrors: [] });
+        sendResponse(await buildSnapshot());
+        return;
+      }
       case 'GET_ACTIVE_TAB_CLAIM_CONTEXT': {
         const tabId = sender.tab?.id;
         if (tabId === undefined) {
           sendResponse(null);
           return;
         }
-        const map = await getTabClaimMap();
-        sendResponse({ itemId: map[String(tabId)] ?? null });
+        const [map, state] = await Promise.all([getTabClaimMap(), loadState()]);
+        const entry = map[String(tabId)];
+        if (!entry) {
+          sendResponse(null);
+          return;
+        }
+        const remainingPendingCount = state.items.filter(
+          (i) => i.status === 'needs_action' && i.id !== entry.itemId,
+        ).length;
+        const context: ActiveTabClaimContext = {
+          itemId: entry.itemId,
+          claimUrl: entry.claimUrl,
+          awaitingLogin: entry.awaitingLogin,
+          remainingPendingCount,
+        };
+        sendResponse(context);
+        return;
+      }
+      case 'CLEAR_AWAITING_LOGIN': {
+        const tabId = sender.tab?.id;
+        if (tabId !== undefined) {
+          const map = await getTabClaimMap();
+          const entry = map[String(tabId)];
+          if (entry) {
+            await setTabClaimEntry(tabId, { ...entry, awaitingLogin: false });
+          }
+        }
+        sendResponse({ ok: true });
         return;
       }
       case 'CONTENT_CLAIM_EVENT': {
@@ -220,7 +290,10 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         }
         const state = await loadState();
         await syncBadgeAndNotify(state.items);
-        sendResponse({ ok: true });
+        const remainingPendingCount = state.items.filter(
+          (i) => i.status === 'needs_action' && i.id !== message.itemId,
+        ).length;
+        sendResponse({ ok: true, remainingPendingCount });
         return;
       }
     }

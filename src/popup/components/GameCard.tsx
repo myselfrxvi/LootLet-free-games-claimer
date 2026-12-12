@@ -22,6 +22,8 @@ const STATUS_STYLES: Record<ClaimStatus, { label: string; cls: string }> = {
   skipped: { label: 'Skipped', cls: 'bg-slate-700/60 text-slate-400 border-slate-600' },
 };
 
+const DIRECT_STORES = new Set(['steam', 'gog', 'prime']);
+
 export function GameCard({
   item,
   queueRunning = false,
@@ -34,6 +36,7 @@ export function GameCard({
   const badge = STATUS_STYLES[item.status];
   const canClaim =
     item.status === 'unclaimed' || item.status === 'failed' || item.status === 'needs_action';
+  const supportsRetry = DIRECT_STORES.has(item.store);
 
   const handleCopyCode = async () => {
     if (!item.redeemCode) return;
@@ -117,15 +120,27 @@ export function GameCard({
           </div>
         )}
 
-        <div className="mt-2 flex items-center gap-1.5">
+        <div className="mt-2 flex items-center flex-wrap gap-1.5">
           {item.status === 'needs_action' ? (
-            <button
-              type="button"
-              onClick={() => onOpenActionTab(item.id)}
-              className="px-2 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-semibold cursor-pointer"
-            >
-              Open Action Tab
-            </button>
+            <>
+              {supportsRetry && (
+                <button
+                  type="button"
+                  disabled={queueRunning}
+                  onClick={() => onClaimOne(item.id)}
+                  className="px-2 py-1 rounded-md bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 text-[11px] font-semibold cursor-pointer"
+                >
+                  Retry
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onOpenActionTab(item.id)}
+                className="px-2 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-semibold cursor-pointer"
+              >
+                Open Action Tab
+              </button>
+            </>
           ) : canClaim ? (
             <button
               type="button"

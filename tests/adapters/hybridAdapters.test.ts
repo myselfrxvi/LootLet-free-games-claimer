@@ -3,7 +3,7 @@ import { epicAdapter } from '../../src/adapters/epicAdapter';
 import { itchAdapter } from '../../src/adapters/itchAdapter';
 import { humbleAdapter } from '../../src/adapters/humbleAdapter';
 import { getAdapter } from '../../src/adapters/registry';
-import { inspectPageState } from '../../src/content/pageInspector';
+import { inspectPageState, pickNextAutoClickLabel } from '../../src/content/pageInspector';
 import type { CookieReader, CookieValue, FreeGameItem } from '../../src/shared/types';
 
 function makeCookieReader(map: Record<string, CookieValue[]>): CookieReader {
@@ -50,10 +50,45 @@ describe('hybrid store adapters and page inspector', () => {
       cookieReader: makeCookieReader({
         'epicgames.com': [{ name: 'EPIC_SSO', value: 'sso-val' }],
       }),
-      fetchFn: async () => new Response('<html><button>Get</button></html>', { status: 200 }),
+      fetchFn: async () => new Response('<html><nav>View in library</nav><button>Get</button></html>', { status: 200 }),
     });
     expect(signedInNeedsCheckout.status).toBe('needs_action');
     expect(signedInNeedsCheckout.actionReason).toMatch(/epic/i);
+  });
+
+  it('humbleAdapter does not falsely mark pages with "redeem your key" text as already_owned', async () => {
+    const humbleItem = makeItem('humble', 'https://www.humblebundle.com/store/free-game');
+    const result = await humbleAdapter.claimDirect(humbleItem, {
+      cookieReader: makeCookieReader({
+        'humblebundle.com': [{ name: '_simpleauth_sess', value: 'sess-val' }],
+      }),
+      fetchFn: async () => new Response('<html><footer>How to redeem your key on Steam</footer></html>', { status: 200 }),
+    });
+    expect(result.status).toBe('needs_action');
+  });
+
+  it('pickNextAutoClickLabel advances multi-step checkout once per button label without repeating', () => {
+    const clicked = new Set<string>();
+    const step1 = pickNextAutoClickLabel(
+      { hasCaptcha: false, hasLoginForm: false, bodyText: 'Free', candidateButtons: ['Get'] },
+      clicked,
+    );
+    expect(step1).toEqual({ kind: 'ready_to_click', buttonText: 'Get' });
+    clicked.add('get');
+
+    // Same page before navigation should NOT click "Get" again
+    const repeatStep1 = pickNextAutoClickLabel(
+      { hasCaptcha: false, hasLoginForm: false, bodyText: 'Free', candidateButtons: ['Get'] },
+      clicked,
+    );
+    expect(repeatStep1.kind).toBe('idle');
+
+    // Step 2 modal opens "Place Order" -> should advance once
+    const step2 = pickNextAutoClickLabel(
+      { hasCaptcha: false, hasLoginForm: false, bodyText: 'Checkout', candidateButtons: ['Place Order'] },
+      clicked,
+    );
+    expect(step2).toEqual({ kind: 'ready_to_click', buttonText: 'Place Order' });
   });
 
   it('itchAdapter and humbleAdapter check sessions and detect ownership or interactive fallback', async () => {

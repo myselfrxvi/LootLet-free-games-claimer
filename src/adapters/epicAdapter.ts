@@ -28,8 +28,7 @@ export const epicAdapter: StoreAdapter = {
     };
   },
 
-  async claimDirect(item: FreeGameItem, deps?: AdapterDeps): Promise<ClaimResult> {
-    const fetchFn = deps?.fetchFn ?? fetch;
+  async claimDirect(_item: FreeGameItem, deps?: AdapterDeps): Promise<ClaimResult> {
     const cookies = await readStoreCookies(
       [{ url: 'https://www.epicgames.com/' }, { url: 'https://store.epicgames.com/' }],
       deps,
@@ -40,18 +39,6 @@ export const epicAdapter: StoreAdapter = {
         status: 'needs_action',
         actionReason: 'Sign in required on Epic Games Store',
       };
-    }
-
-    try {
-      const res = await fetchFn(item.claimUrl, { credentials: 'include' });
-      if (res.ok) {
-        const html = (await res.text()).toLowerCase();
-        if (html.includes('"in library"') || html.includes('in library') && !html.includes('>get<')) {
-          return { status: 'already_owned', message: 'Already in Epic library' };
-        }
-      }
-    } catch {
-      // Proceed to interactive checkout fallback
     }
 
     return {

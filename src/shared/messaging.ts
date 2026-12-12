@@ -13,8 +13,17 @@ export type RuntimeMessage =
   | { type: 'CHECK_ALL_SESSIONS' }
   | { type: 'SAVE_SETTINGS'; patch: Partial<UserSettings> }
   | { type: 'CLEAR_CACHE' }
+  | { type: 'DISMISS_ERRORS' }
   | { type: 'GET_ACTIVE_TAB_CLAIM_CONTEXT' }
+  | { type: 'CLEAR_AWAITING_LOGIN' }
   | { type: 'CONTENT_CLAIM_EVENT'; itemId: string; status: ClaimStatus };
+
+export interface ActiveTabClaimContext {
+  itemId: string;
+  claimUrl: string;
+  awaitingLogin: boolean;
+  remainingPendingCount: number;
+}
 
 export interface StateSnapshot {
   state: PersistedState;

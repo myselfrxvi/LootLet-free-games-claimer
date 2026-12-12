@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Free Games Claimer",
+  "name": "LootLet",
   "version": "1.0.0",
-  "description": "Discover and claim limited-time free games and F2P titles across Steam, Epic Games, GOG, Prime Gaming, itch.io, and Humble Bundle.",
+  "description": "LootLet discovers and claims limited-time free games and F2P titles across Steam, Epic Games, GOG, Prime Gaming, itch.io, and Humble Bundle.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -10,7 +10,7 @@
   },
   "action": {
     "default_popup": "src/popup/index.html",
-    "default_title": "Free Games Claimer",
+    "default_title": "LootLet",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

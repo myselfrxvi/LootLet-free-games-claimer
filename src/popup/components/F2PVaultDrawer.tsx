@@ -22,6 +22,7 @@ export function F2PVaultDrawer({
 }: F2PVaultDrawerProps) {
   const [customId, setCustomId] = useState('');
   const [customTitle, setCustomTitle] = useState('');
+  const [idError, setIdError] = useState('');
 
   if (!open) return null;
 
@@ -33,6 +34,15 @@ export function F2PVaultDrawer({
     e.preventDefault();
     const trimmed = customId.trim();
     if (!trimmed) return;
+    const isValid =
+      /^\d+$/.test(trimmed) ||
+      /^sub:\d+$/i.test(trimmed) ||
+      /store\.steampowered\.com\/(app|sub)\/\d+/i.test(trimmed);
+    if (!isValid) {
+      setIdError('Enter a Steam AppID, sub:12345, or Steam store URL.');
+      return;
+    }
+    setIdError('');
     onAddCustomSteamId(trimmed, customTitle.trim() || undefined);
     setCustomId('');
     setCustomTitle('');
@@ -92,11 +102,13 @@ export function F2PVaultDrawer({
             Add
           </button>
         </form>
+        {idError && <p className="text-[10px] text-rose-400">{idError}</p>}
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-2">
         {items.map((item) => {
           const done = item.status === 'claimed' || item.status === 'already_owned';
+          const skipped = item.status === 'skipped';
           return (
             <div
               key={item.id}
@@ -104,13 +116,18 @@ export function F2PVaultDrawer({
             >
               <div className="min-w-0">
                 <div className="text-xs font-medium text-slate-100 truncate">{item.title}</div>
-                <div className="text-[10px] text-slate-400">
+                <div className="text-[10px] text-slate-400 truncate">
                   Steam • {item.status.replace('_', ' ')}
+                  {item.actionReason ? ` — ${item.actionReason}` : ''}
                 </div>
               </div>
               {done ? (
                 <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] border border-emerald-500/30">
                   {item.status === 'already_owned' ? 'Owned' : 'Claimed'}
+                </span>
+              ) : skipped ? (
+                <span className="px-2 py-0.5 rounded bg-slate-700/60 text-slate-400 text-[10px] border border-slate-600">
+                  Skipped
                 </span>
               ) : (
                 <button
