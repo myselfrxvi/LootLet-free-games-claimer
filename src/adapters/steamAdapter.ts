@@ -4,34 +4,62 @@ import { findCookie, readStoreCookies } from './base';
 const STEAM_LOGIN_URL = 'https://store.steampowered.com/login/';
 const STEAM_ADD_LICENSE_URL = 'https://store.steampowered.com/checkout/addfreelicense';
 
+function extractSubIdsFromHtml(html: string): string[] {
+  const matches = new Set<string>();
+  for (const m of html.matchAll(/AddFreeLicense\s*\(\s*(\d+)/gi)) {
+    if (m[1]) matches.add(m[1]);
+  }
+  for (const m of html.matchAll(/addToCart\s*\(\s*(\d+)/gi)) {
+    if (m[1]) matches.add(m[1]);
+  }
+  if (matches.size === 0 && /add_to_cart|free\s*to\s*play|free\s*promotion|addfreelicense|addtocart|price\s*:\s*\$?0/i.test(html)) {
+    for (const m of html.matchAll(/<input[^>]*name=["']subid["'][^>]*value=["'](\d+)["'][^>]*>/gi)) {
+      if (m[1]) matches.add(m[1]);
+    }
+    for (const m of html.matchAll(/<input[^>]*value=["'](\d+)["'][^>]*name=["']subid["'][^>]*>/gi)) {
+      if (m[1]) matches.add(m[1]);
+    }
+    for (const m of html.matchAll(/name="subid"\s+value="(\d+)"/gi)) {
+      if (m[1]) matches.add(m[1]);
+    }
+  }
+  return Array.from(matches);
+}
+
 async function resolveSteamSubIds(item: FreeGameItem, fetchFn: typeof fetch): Promise<string[]> {
   if (item.subIds?.length) return item.subIds;
 
   const subFromUrl = item.url.match(/\/sub\/(\d+)/i)?.[1] ?? item.claimUrl.match(/\/sub\/(\d+)/i)?.[1];
   if (subFromUrl) return [subFromUrl];
 
-  const appId = item.url.match(/\/app\/(\d+)/i)?.[1] ?? item.id.match(/^steam:(?:f2p-)?(\d+)$/)?.[1];
-  if (!appId) return [];
-
-  const res = await fetchFn(`https://store.steampowered.com/app/${appId}/`, {
-    credentials: 'include',
-  });
+  let appId = item.url.match(/\/app\/(\d+)/i)?.[1] ?? item.id.match(/^steam:(?:f2p-)?(\d+)$/)?.[1];
   const matches = new Set<string>();
-  if (res.ok) {
-    const html = await res.text();
-    for (const m of html.matchAll(/AddFreeLicense\s*\(\s*(\d+)/gi)) {
-      if (m[1]) matches.add(m[1]);
-    }
-    // Only inspect form subid inputs if AddFreeLicense didn't match AND page has a free action
-    if (matches.size === 0 && /add_to_cart|free\s*to\s*play|free\s*promotion/i.test(html)) {
-      for (const m of html.matchAll(/name="subid"\s+value="(\d+)"/gi)) {
-        if (m[1]) matches.add(m[1]);
+
+  const targetPageUrl = appId
+    ? `https://store.steampowered.com/app/${appId}/`
+    : item.claimUrl || item.url;
+
+  if (targetPageUrl) {
+    try {
+      const res = await fetchFn(targetPageUrl, { credentials: 'include' });
+      if (res.ok) {
+        if (!appId && res.url) {
+          const redirectedSub = res.url.match(/\/sub\/(\d+)/i)?.[1];
+          if (redirectedSub) return [redirectedSub];
+          appId = res.url.match(/\/app\/(\d+)/i)?.[1];
+        }
+        const html = await res.text();
+        for (const subId of extractSubIdsFromHtml(html)) {
+          matches.add(subId);
+        }
       }
+    } catch {
+      // Proceed to appdetails fallback if appId is known
     }
   }
 
   // Fallback to Steam appdetails JSON when HTML hits agecheck or hides package IDs
-  if (matches.size === 0) {
+  if (matches.size === 0 && appId) {
     try {
       const apiRes = await fetchFn(
         `https://store.steampowered.com/api/appdetails?appids=${appId}`,
@@ -40,12 +68,28 @@ async function resolveSteamSubIds(item: FreeGameItem, fetchFn: typeof fetch): Pr
       if (apiRes.ok) {
         const json = (await apiRes.json()) as Record<
           string,
-          { success?: boolean; data?: { is_free?: boolean; packages?: number[] } }
+          {
+            success?: boolean;
+            data?: {
+              is_free?: boolean;
+              packages?: number[];
+              package_groups?: Array<{
+                subs?: Array<{ packageid?: number; price_in_cents_with_discount?: number }>;
+              }>;
+            };
+          }
         >;
         const entry = json[appId];
-        if (entry?.success && entry.data?.packages?.length) {
-          for (const pkgId of entry.data.packages) {
+        if (entry?.success && entry.data) {
+          for (const pkgId of entry.data.packages ?? []) {
             matches.add(String(pkgId));
+          }
+          for (const group of entry.data.package_groups ?? []) {
+            for (const sub of group.subs ?? []) {
+              if (sub.packageid && (sub.price_in_cents_with_discount ?? 0) === 0) {
+                matches.add(String(sub.packageid));
+              }
+            }
           }
         }
       }

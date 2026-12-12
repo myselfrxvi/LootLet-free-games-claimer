@@ -305,42 +305,30 @@ export function App() {
           </div>
         )}
 
-        {/* Chunk 3: Status Tabs */}
-        <nav className="flex items-center justify-between gap-2 px-4 pt-3 pb-2 bg-[#F1F5FB]">
-          <div className="flex items-center gap-1 overflow-x-auto">
-            {(
-              [
-                ['unclaimed', `${t('ready')} (${unclaimedCount})`],
-                ['needs_action', `${t('action')} (${needsActionCount})`],
-                ['claimed', t('claimed')],
-                ['upcoming', `${t('upcoming')} (${upcomingCount})`],
-                ['all', t('all')],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setStatusFilter(key)}
-                className={`px-2 py-1 rounded-md text-xs font-semibold leading-[1.4] whitespace-nowrap transition cursor-pointer ${
-                  statusFilter === key
-                    ? 'bg-white text-[#1E40AF] border border-[#D5E0F0]'
-                    : 'text-[#334155] hover:text-[#09152B]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {activeDlcCount > 0 && (
+        {/* Chunk 3: Status Tabs (fits cleanly on 1 line with zero horizontal scrollbar) */}
+        <nav className="flex items-center justify-between gap-1 px-4 pt-3 pb-2 bg-[#F1F5FB]">
+          {(
+            [
+              ['unclaimed', `${t('ready')} (${unclaimedCount})`],
+              ['needs_action', `${t('action')} (${needsActionCount})`],
+              ['claimed', t('claimed')],
+              ['upcoming', `${t('upcoming')} (${upcomingCount})`],
+              ['all', t('all')],
+            ] as const
+          ).map(([key, label]) => (
             <button
+              key={key}
               type="button"
-              onClick={handleSkipDlcs}
-              className="text-[11px] font-semibold text-[#1E40AF] hover:underline cursor-pointer shrink-0"
-              title="Skip all unowned DLC giveaways"
+              onClick={() => setStatusFilter(key)}
+              className={`px-2 py-1 rounded-md text-[11px] font-semibold leading-[1.35] whitespace-nowrap transition cursor-pointer ${
+                statusFilter === key
+                  ? 'bg-white text-[#1E40AF] border border-[#D5E0F0]'
+                  : 'text-[#334155] hover:text-[#09152B]'
+              }`}
             >
-              {t('skipDlcs')}
+              {label}
             </button>
-          )}
+          ))}
         </nav>
 
         {runNotice && (
@@ -356,16 +344,24 @@ export function App() {
           </div>
         )}
 
-        <div className="px-4 pb-2 bg-[#F1F5FB]">
-          <div className="relative">
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search games..."
-              className="w-full rounded-lg bg-white border border-[#D5E0F0] px-3 py-1.5 text-xs text-[#09152B] placeholder:text-[#334155] focus:outline-none focus:border-[#1E40AF]"
-            />
-          </div>
+        <div className="px-4 pb-2 bg-[#F1F5FB] flex items-center gap-2">
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search games..."
+            className="flex-1 min-w-0 rounded-lg bg-white border border-[#D5E0F0] px-3 py-1.5 text-xs text-[#09152B] placeholder:text-[#334155] focus:outline-none focus:border-[#1E40AF]"
+          />
+          {activeDlcCount > 0 && (
+            <button
+              type="button"
+              onClick={handleSkipDlcs}
+              className="shrink-0 px-2.5 py-1.5 rounded-lg bg-white border border-[#D5E0F0] hover:border-[#1E40AF] text-[11px] font-semibold text-[#1E40AF] cursor-pointer"
+              title="Skip all unowned DLC giveaways"
+            >
+              {t('skipDlcs')} ({activeDlcCount})
+            </button>
+          )}
         </div>
 
         {/* Chunk 4: Clean Scannable Game Feed */}

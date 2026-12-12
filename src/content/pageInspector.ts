@@ -7,9 +7,18 @@ export interface PageSignals {
 
 export type PageInspection =
   | { kind: 'captcha_or_login'; reason: string }
+  | { kind: 'requires_base_game'; reason: string }
   | { kind: 'claimed' }
   | { kind: 'ready_to_click'; buttonText: string }
   | { kind: 'idle' };
+
+const REQUIRES_BASE_GAME_PHRASES = [
+  'requires the base game',
+  'requires base game',
+  'must own the base game',
+  'requires ownership of another product',
+  'you need the base game',
+];
 
 const EXPLICIT_CLAIMED_PHRASES = [
   'thank you for your order',
@@ -74,6 +83,10 @@ export function inspectPageState(signals: PageSignals): PageInspection {
   // Only treat generic library ownership text as claimed when no claim button exists on the page
   if (FALLBACK_CLAIMED_PHRASES.some((phrase) => lowerBody.includes(phrase))) {
     return { kind: 'claimed' };
+  }
+
+  if (REQUIRES_BASE_GAME_PHRASES.some((phrase) => lowerBody.includes(phrase))) {
+    return { kind: 'requires_base_game', reason: 'Requires base game' };
   }
 
   return { kind: 'idle' };

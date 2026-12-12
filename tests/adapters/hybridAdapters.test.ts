@@ -91,6 +91,16 @@ describe('hybrid store adapters and page inspector', () => {
     expect(step2).toEqual({ kind: 'ready_to_click', buttonText: 'Place Order' });
   });
 
+  it('inspectPageState detects missing base game on DLC pages', () => {
+    const res = inspectPageState({
+      hasCaptcha: false,
+      hasLoginForm: false,
+      bodyText: 'This add-on requires the base game Dying Light before you can claim it.',
+      candidateButtons: ['Buy Base Game'],
+    });
+    expect(res).toEqual({ kind: 'requires_base_game', reason: 'Requires base game' });
+  });
+
   it('itchAdapter and humbleAdapter check sessions and detect ownership or interactive fallback', async () => {
     const itchOwned = await itchAdapter.claimDirect(
       makeItem('itch', 'https://creator.itch.io/indie-gem'),

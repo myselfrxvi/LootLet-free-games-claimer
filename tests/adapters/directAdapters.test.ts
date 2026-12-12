@@ -170,6 +170,84 @@ describe('direct-capable store adapters', () => {
       expect(calls.some((u) => u.includes('/api/appdetails?appids=271590'))).toBe(true);
     });
 
+    it('resolves subId from GamerPower redirect URL, addToCart(), or package_groups subs', async () => {
+      const gpSteamDlc = makeItem({
+        id: 'steam:gp-999',
+        isDlc: true,
+        url: 'https://www.gamerpower.com/open/godzilla-dlc',
+        claimUrl: 'https://www.gamerpower.com/open/godzilla-dlc',
+      });
+
+      const result = await steamAdapter.claimDirect(gpSteamDlc, {
+        cookieReader: makeCookieReader({
+          'store.steampowered.com': [
+            { name: 'steamLoginSecure', value: 'token-123' },
+            { name: 'sessionid', value: 'sess-abc' },
+          ],
+        }),
+        fetchFn: async (input) => {
+          const url = typeof input === 'string' ? input : input.toString();
+          if (url.includes('gamerpower.com/open/godzilla-dlc')) {
+            const resp = new Response(
+              '<html><a href="javascript:addToCart(1043045)">Add</a></html>',
+              { status: 200 },
+            );
+            Object.defineProperty(resp, 'url', {
+              value: 'https://store.steampowered.com/app/2841140/DAVE_THE_DIVER_Godzilla/',
+            });
+            return resp;
+          }
+          if (url.includes('/checkout/addfreelicense')) {
+            return new Response(JSON.stringify({ success: 1, purchaseresultdetail: 0 }), { status: 200 });
+          }
+          return new Response('', { status: 404 });
+        },
+      });
+
+      expect(result.status).toBe('claimed');
+
+      const pkgGroupResult = await steamAdapter.claimDirect(
+        makeItem({ id: 'steam:333444', url: 'https://store.steampowered.com/app/333444/' }),
+        {
+          cookieReader: makeCookieReader({
+            'store.steampowered.com': [
+              { name: 'steamLoginSecure', value: 'token-123' },
+              { name: 'sessionid', value: 'sess-abc' },
+            ],
+          }),
+          fetchFn: async (input) => {
+            const url = typeof input === 'string' ? input : input.toString();
+            if (url.includes('/app/333444/')) {
+              return new Response('<html>No inline subid</html>', { status: 200 });
+            }
+            if (url.includes('/api/appdetails?appids=333444')) {
+              return new Response(
+                JSON.stringify({
+                  '333444': {
+                    success: true,
+                    data: {
+                      package_groups: [
+                        {
+                          subs: [{ packageid: 987654, price_in_cents_with_discount: 0 }],
+                        },
+                      ],
+                    },
+                  },
+                }),
+                { status: 200 },
+              );
+            }
+            if (url.includes('/checkout/addfreelicense')) {
+              return new Response(JSON.stringify({ success: 1, purchaseresultdetail: 0 }), { status: 200 });
+            }
+            return new Response('', { status: 404 });
+          },
+        },
+      );
+
+      expect(pkgGroupResult.status).toBe('claimed');
+    });
+
     it('detects already owned packages cleanly', async () => {
       const result = await steamAdapter.claimDirect(makeItem({ subIds: ['888222'] }), {
         cookieReader: makeCookieReader({

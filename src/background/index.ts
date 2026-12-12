@@ -380,12 +380,12 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
       case 'CONTENT_CLAIM_EVENT': {
         await updateItem(message.itemId, {
           status: message.status,
-          actionReason: undefined,
+          actionReason: message.status === 'skipped' ? 'Requires base game' : undefined,
           claimedAt: message.status === 'claimed' ? new Date().toISOString() : undefined,
         });
         const tabId = sender.tab?.id;
         let shouldAutoClose = false;
-        if (tabId !== undefined && message.status === 'claimed') {
+        if (tabId !== undefined && (message.status === 'claimed' || message.status === 'skipped')) {
           const map = await getTabClaimMap();
           shouldAutoClose = Boolean(map[String(tabId)]?.autoCloseOnClaim);
           await removeTabClaimItem(tabId);

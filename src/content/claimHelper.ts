@@ -227,6 +227,21 @@ async function runGuidedCheck(): Promise<void> {
       return true;
     }
 
+    if (inspection.kind === 'requires_base_game') {
+      void chrome.runtime
+        .sendMessage({
+          type: 'CONTENT_CLAIM_EVENT',
+          itemId,
+          status: 'skipped',
+        })
+        .catch(() => {});
+      renderStatusBanner('Skipped — this DLC requires owning the base game.', itemId, {
+        showConfirmButton: false,
+        remainingPendingCount,
+      });
+      return true;
+    }
+
     if (inspection.kind === 'captcha_or_login') {
       if (!notifiedAttention) {
         notifiedAttention = true;
