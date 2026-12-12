@@ -120,6 +120,19 @@ export async function runTwoPassClaimQueue(
       return item.status === 'unclaimed' || item.status === 'needs_action' || item.status === 'failed';
     });
 
+    const sessionCache = new Map<StoreId, boolean>();
+    const isStoreLoggedIn = async (store: StoreId): Promise<boolean> => {
+      if (sessionCache.has(store)) return sessionCache.get(store)!;
+      try {
+        const session = await getAdapterFn(store).checkSession({ fetchFn: deps.fetchFn });
+        sessionCache.set(store, session.loggedIn);
+        return session.loggedIn;
+      } catch {
+        sessionCache.set(store, false);
+        return false;
+      }
+    };
+
     const ordered = sortTwoPassItems(candidates);
     const pendingIds = ordered.map((i) => i.id);
 
@@ -145,6 +158,15 @@ export async function runTwoPassClaimQueue(
     try {
       for (let idx = 0; idx < ordered.length; idx++) {
         const item = ordered[idx];
+
+        // Check login status first during batch runs; skip signed-out stores instead of flooding Action
+        if (request.mode !== 'single') {
+          const loggedIn = await isStoreLoggedIn(item.store);
+          if (!loggedIn) {
+            continue;
+          }
+        }
+
         await saveQueue(
           {
             isRunning: true,
@@ -260,12 +282,25 @@ export async function refreshAndSync(deps: QueueRunnerDeps = {}): Promise<void> 
   );
   await saveF2PItems([...f2p, ...existingCustomF2P], storage);
 
+  const getAdapterFn = deps.getAdapterFn ?? getAdapter;
+  const loggedInStores = new Set<StoreId>();
+  await Promise.all(
+    settings.enabledStores.map(async (store) => {
+      try {
+        const sess = await getAdapterFn(store).checkSession({ fetchFn: deps.fetchFn });
+        if (sess.loggedIn) loggedInStores.add(store);
+      } catch {
+        // Store treated as signed out
+      }
+    }),
+  );
+
   if (settings.autoClaimDirect) {
     await runTwoPassClaimQueue({ mode: 'giveaways', silentOnly: true }, deps);
     const updatedAfterAuto = await loadState(storage);
-    await syncBadgeAndNotify(updatedAfterAuto.items, deps);
+    await syncBadgeAndNotify(updatedAfterAuto.items, { ...deps, loggedInStores });
     return;
   }
 
-  await syncBadgeAndNotify(mergedPrimary, deps);
+  await syncBadgeAndNotify(mergedPrimary, { ...deps, loggedInStores });
 }

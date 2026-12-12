@@ -92,6 +92,7 @@ export interface UserSettings {
   autoClaimDirect: boolean;
   quietTabClaiming: boolean;
   includeEpicMobile: boolean;
+  ignoreSignedOutStores: boolean;
   locale: string;
 }
 

@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { resolveLocale, translate } from '../shared/i18n';
 import { sendRuntimeMessage, type StateSnapshot } from '../shared/messaging';
-import type { ClaimStatus, StoreId } from '../shared/types';
+import { STORE_LABELS, type ClaimStatus, type StoreId } from '../shared/types';
 import { F2PVaultDrawer } from './components/F2PVaultDrawer';
 import { GameCard } from './components/GameCard';
 import { StoreStrip } from './components/StoreStrip';
-import { filterAndSortFeed, type StatusFilter } from './viewModel';
+import {
+  filterAndSortFeed,
+  groupSignedOutItems,
+  type StatusFilter,
+} from './viewModel';
 
 export function App() {
   const [snapshot, setSnapshot] = useState<StateSnapshot | null>(null);
@@ -126,6 +130,14 @@ export function App() {
     setSnapshot(data);
   };
 
+  const handleIgnoreSignedOut = async () => {
+    const data = await sendRuntimeMessage<StateSnapshot>({
+      type: 'SAVE_SETTINGS',
+      patch: { ignoreSignedOutStores: true },
+    });
+    setSnapshot(data);
+  };
+
   const handleAddCustomF2P = async (appOrSubId: string, title?: string) => {
     const data = await sendRuntimeMessage<StateSnapshot>({
       type: 'ADD_CUSTOM_F2P',
@@ -139,15 +151,21 @@ export function App() {
     void chrome.tabs.create({ url, active: true });
   };
 
+  const loggedInStores = useMemo(() => {
+    if (!snapshot) return new Set<StoreId>();
+    return new Set(snapshot.sessions.filter((s) => s.loggedIn).map((s) => s.store));
+  }, [snapshot]);
+
   const visibleItems = useMemo(() => {
     if (!snapshot) return [];
     return filterAndSortFeed(snapshot.state.items, {
       storeFilter,
       statusFilter,
       includeNotableFree: snapshot.settings.includeNotableFree,
+      loggedInStores,
       searchQuery,
     });
-  }, [snapshot, storeFilter, statusFilter, searchQuery]);
+  }, [snapshot, storeFilter, statusFilter, loggedInStores, searchQuery]);
 
   const unclaimedCount = useMemo(() => {
     if (!snapshot) return 0;
@@ -155,13 +173,27 @@ export function App() {
       storeFilter: 'all',
       statusFilter: 'unclaimed',
       includeNotableFree: snapshot.settings.includeNotableFree,
+      loggedInStores,
     }).length;
-  }, [snapshot]);
+  }, [snapshot, loggedInStores]);
 
   const needsActionCount = useMemo(() => {
     if (!snapshot) return 0;
-    return snapshot.state.items.filter((i) => i.status === 'needs_action').length;
-  }, [snapshot]);
+    return filterAndSortFeed(snapshot.state.items, {
+      storeFilter: 'all',
+      statusFilter: 'needs_action',
+      includeNotableFree: snapshot.settings.includeNotableFree,
+      loggedInStores,
+    }).length;
+  }, [snapshot, loggedInStores]);
+
+  const signedOutSummary = useMemo(() => {
+    if (!snapshot) return { totalCount: 0, byStore: [] };
+    return groupSignedOutItems(snapshot.state.items, loggedInStores, {
+      includeNotableFree: snapshot.settings.includeNotableFree,
+      searchQuery,
+    });
+  }, [snapshot, loggedInStores, searchQuery]);
 
   const activeDlcCount = useMemo(() => {
     if (!snapshot) return 0;
@@ -366,6 +398,42 @@ export function App() {
 
         {/* Chunk 4: Clean Scannable Game Feed */}
         <main className="flex-1 overflow-y-auto px-4 pb-4 space-y-2 bg-[#F1F5FB]">
+          {!snapshot.settings.ignoreSignedOutStores &&
+            signedOutSummary.totalCount > 0 &&
+            (statusFilter === 'unclaimed' || statusFilter === 'needs_action') && (
+              <div className="rounded-xl border border-[#FDBA74] bg-[#FFF7ED] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#9A3412]">
+                    {signedOutSummary.totalCount} freebie
+                    {signedOutSummary.totalCount === 1 ? '' : 's'} on signed-out stores
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleIgnoreSignedOut}
+                    className="text-[11px] font-semibold text-[#C2410C] hover:underline cursor-pointer"
+                  >
+                    Ignore
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {signedOutSummary.byStore.map((group) => {
+                    const loginUrl =
+                      snapshot.sessions.find((s) => s.store === group.store)?.loginUrl ?? '#';
+                    return (
+                      <button
+                        key={group.store}
+                        type="button"
+                        onClick={() => handleOpenUrl(loginUrl)}
+                        className="px-2 py-1 rounded-md bg-white border border-[#FED7AA] hover:border-[#EA580C] text-[11px] font-semibold text-[#C2410C] cursor-pointer"
+                      >
+                        Sign in: {STORE_LABELS[group.store]} ({group.count})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
           {visibleItems.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center text-[#334155] px-6 gap-2">
               <p className="font-display text-sm font-bold text-[#09152B]">No games in this view</p>

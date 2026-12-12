@@ -219,6 +219,21 @@ export function OptionsApp() {
 
           <label className="flex items-center justify-between gap-4 cursor-pointer">
             <div>
+              <div className="text-xs font-semibold">Ignore Games from Signed-Out Stores</div>
+              <div className="text-[11px] text-[#4E607D]">
+                Hide sign-in prompts for storefronts where you are not logged in
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.ignoreSignedOutStores}
+              onChange={(e) => void updateSettings({ ignoreSignedOutStores: e.target.checked })}
+              className="accent-[#1D4ED8]"
+            />
+          </label>
+
+          <label className="flex items-center justify-between gap-4 cursor-pointer">
+            <div>
               <div className="text-xs font-semibold">Include Epic Mobile Free Games</div>
               <div className="text-[11px] text-[#4E607D]">
                 Track Epic&apos;s weekly free mobile giveaways alongside PC offers

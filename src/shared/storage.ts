@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   autoClaimDirect: false,
   quietTabClaiming: true,
   includeEpicMobile: true,
+  ignoreSignedOutStores: false,
   locale: 'auto',
 };
 
@@ -165,6 +166,10 @@ export async function loadSettings(
       typeof raw?.includeEpicMobile === 'boolean'
         ? raw.includeEpicMobile
         : DEFAULT_SETTINGS.includeEpicMobile,
+    ignoreSignedOutStores:
+      typeof raw?.ignoreSignedOutStores === 'boolean'
+        ? raw.ignoreSignedOutStores
+        : DEFAULT_SETTINGS.ignoreSignedOutStores,
     locale: typeof raw?.locale === 'string' ? raw.locale : DEFAULT_SETTINGS.locale,
   };
 }

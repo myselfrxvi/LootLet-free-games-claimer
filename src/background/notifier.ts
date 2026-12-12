@@ -1,10 +1,11 @@
 import { loadSettings, loadState, saveSeenIds, type StorageAreaLike } from '../shared/storage';
-import type { FreeGameItem } from '../shared/types';
+import type { FreeGameItem, StoreId } from '../shared/types';
 
 export interface NotifierDeps {
   storage?: StorageAreaLike;
   setBadgeText?: (text: string) => Promise<void>;
   createNotification?: (options: { title: string; message: string }) => Promise<void>;
+  loggedInStores?: Set<StoreId>;
 }
 
 const defaultSetBadgeText = async (text: string): Promise<void> => {
@@ -31,11 +32,13 @@ export function countUnclaimedPrimary(
   items: FreeGameItem[],
   includeNotableFree: boolean,
   now: Date = new Date(),
+  loggedInStores?: Set<StoreId>,
 ): FreeGameItem[] {
   const nowMs = now.getTime();
   return items.filter((item) => {
     if (item.kind === 'f2p' || item.kind === 'upcoming') return false;
     if (item.kind === 'notable_free' && !includeNotableFree) return false;
+    if (loggedInStores && !loggedInStores.has(item.store)) return false;
     if (item.endsAt) {
       const endMs = Date.parse(item.endsAt);
       if (!Number.isNaN(endMs) && endMs <= nowMs) return false;
@@ -53,7 +56,12 @@ export async function syncBadgeAndNotify(
   const createNotification = deps.createNotification ?? defaultCreateNotification;
 
   const [settings, state] = await Promise.all([loadSettings(storage), loadState(storage)]);
-  const primaryActive = countUnclaimedPrimary(items, settings.includeNotableFree);
+  const primaryActive = countUnclaimedPrimary(
+    items,
+    settings.includeNotableFree,
+    new Date(),
+    deps.loggedInStores,
+  );
 
   await setBadgeText(primaryActive.length > 0 ? String(primaryActive.length) : '');
 

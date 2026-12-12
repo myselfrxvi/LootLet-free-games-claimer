@@ -210,6 +210,13 @@ describe('queueRunner & notifier', () => {
       storage,
       setBadgeText,
       createNotification,
+      getAdapterFn: (store) => ({
+        store,
+        loginUrl: '',
+        supportsDirectClaim: true,
+        checkSession: async () => ({ store, loggedIn: store === 'steam', loginUrl: '' }),
+        claimDirect: async () => ({ status: 'claimed' }),
+      }),
       fetchFn: async (input) => {
         const url = typeof input === 'string' ? input : input.toString();
         if (url.includes('gamerpower')) {
@@ -347,5 +354,44 @@ describe('queueRunner & notifier', () => {
     const state = await loadState(storage);
     expect(state.items.find((i) => i.id === 'steam:901')?.status).toBe('claimed');
     expect(setBadgeText).toHaveBeenLastCalledWith('');
+  });
+
+  it('checks store login first during batch Claim All and ignores signed-out stores', async () => {
+    const storage = createMemoryStorage();
+    await saveItems(
+      [
+        makeItem({ id: 'steam:1', store: 'steam', status: 'unclaimed' }),
+        makeItem({ id: 'gog:2', store: 'gog', status: 'unclaimed' }),
+      ],
+      storage,
+    );
+
+    const gogClaimMock = vi.fn(async () => ({ status: 'claimed' as const }));
+    const summary = await runTwoPassClaimQueue(
+      { mode: 'giveaways' },
+      {
+        storage,
+        delayMs: 0,
+        getAdapterFn: (store) => ({
+          store,
+          loginUrl: '',
+          supportsDirectClaim: true,
+          checkSession: async () => ({
+            store,
+            loggedIn: store === 'steam',
+            loginUrl: '',
+          }),
+          claimDirect:
+            store === 'gog'
+              ? gogClaimMock
+              : async () => ({ status: 'claimed' }),
+        }),
+      },
+    );
+
+    expect(summary.claimedCount).toBe(1);
+    expect(gogClaimMock).not.toHaveBeenCalled();
+    const state = await loadState(storage);
+    expect(state.items.find((i) => i.id === 'gog:2')?.status).toBe('unclaimed');
   });
 });

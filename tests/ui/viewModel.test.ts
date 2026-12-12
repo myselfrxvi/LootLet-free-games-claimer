@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { filterAndSortFeed, formatTimeRemaining } from '../../src/popup/viewModel';
+import {
+  filterAndSortFeed,
+  formatTimeRemaining,
+  groupSignedOutItems,
+} from '../../src/popup/viewModel';
 import { translate, SUPPORTED_LOCALES } from '../../src/shared/i18n';
-import type { FreeGameItem } from '../../src/shared/types';
+import type { FreeGameItem, StoreId } from '../../src/shared/types';
 
 function makeItem(overrides: Partial<FreeGameItem>): FreeGameItem {
   return {
@@ -140,5 +144,30 @@ describe('popup viewModel', () => {
       now,
     });
     expect(filtered.map((i) => i.id)).toEqual(['steam:2']);
+  });
+
+  it('categorizes Ready/Action strictly to signed-in stores and groups signed-out freebies', () => {
+    const items: FreeGameItem[] = [
+      makeItem({ id: 'steam:1', store: 'steam', title: 'Steam Ready', status: 'unclaimed' }),
+      makeItem({ id: 'gog:2', store: 'gog', title: 'GOG Signed Out', status: 'unclaimed' }),
+      makeItem({ id: 'humble:3', store: 'humble', title: 'Humble Signed Out', status: 'needs_action' }),
+    ];
+    const loggedInStores = new Set<StoreId>(['steam']);
+
+    const ready = filterAndSortFeed(items, {
+      storeFilter: 'all',
+      statusFilter: 'unclaimed',
+      includeNotableFree: true,
+      loggedInStores,
+      now,
+    });
+    expect(ready.map((i) => i.id)).toEqual(['steam:1']);
+
+    const grouped = groupSignedOutItems(items, loggedInStores, {
+      includeNotableFree: true,
+      now,
+    });
+    expect(grouped.totalCount).toBe(2);
+    expect(grouped.byStore.map((g) => g.store)).toEqual(['gog', 'humble']);
   });
 });

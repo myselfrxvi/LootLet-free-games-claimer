@@ -6,6 +6,7 @@ export interface FeedFilterOptions {
   storeFilter: StoreId | 'all';
   statusFilter: StatusFilter;
   includeNotableFree: boolean;
+  loggedInStores?: Set<StoreId>;
   searchQuery?: string;
   now?: Date;
 }
@@ -46,6 +47,14 @@ export function filterAndSortFeed(
       return false;
     }
 
+    if (
+      options.loggedInStores &&
+      (options.statusFilter === 'unclaimed' || options.statusFilter === 'needs_action') &&
+      !options.loggedInStores.has(item.store)
+    ) {
+      return false;
+    }
+
     if (options.statusFilter === 'unclaimed') {
       return item.status === 'unclaimed' || item.status === 'claiming' || item.status === 'queued' || item.status === 'failed';
     }
@@ -68,6 +77,47 @@ export function filterAndSortFeed(
 
     return a.title.localeCompare(b.title);
   });
+}
+
+export interface SignedOutStoreGroup {
+  store: StoreId;
+  count: number;
+  items: FreeGameItem[];
+}
+
+export function groupSignedOutItems(
+  items: FreeGameItem[],
+  loggedInStores: Set<StoreId>,
+  options: { includeNotableFree: boolean; searchQuery?: string; now?: Date },
+): { totalCount: number; byStore: SignedOutStoreGroup[] } {
+  const nowMs = (options.now ?? new Date()).getTime();
+  const query = options.searchQuery?.trim().toLowerCase() ?? '';
+  const map = new Map<StoreId, FreeGameItem[]>();
+
+  for (const item of items) {
+    if (item.kind === 'f2p' || item.kind === 'upcoming') continue;
+    if (item.kind === 'notable_free' && !options.includeNotableFree) continue;
+    if (loggedInStores.has(item.store)) continue;
+    if (query && !item.title.toLowerCase().includes(query)) continue;
+    if (item.endsAt) {
+      const endMs = Date.parse(item.endsAt);
+      if (!Number.isNaN(endMs) && endMs <= nowMs) continue;
+    }
+    if (item.status !== 'unclaimed' && item.status !== 'needs_action' && item.status !== 'failed') {
+      continue;
+    }
+    const list = map.get(item.store) ?? [];
+    list.push(item);
+    map.set(item.store, list);
+  }
+
+  const byStore: SignedOutStoreGroup[] = Array.from(map.entries()).map(([store, list]) => ({
+    store,
+    count: list.length,
+    items: list,
+  }));
+  const totalCount = byStore.reduce((sum, g) => sum + g.count, 0);
+  return { totalCount, byStore };
 }
 
 export function formatTimeRemaining(endsAt: string | null, now: Date = new Date()): string {
