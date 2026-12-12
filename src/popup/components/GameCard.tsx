@@ -87,7 +87,11 @@ export function GameCard({
             </span>
           )}
           <span>{item.worth}</span>
-          <span>{formatTimeRemaining(item.endsAt)}</span>
+          <span>
+            {item.kind === 'upcoming' && item.startsAt
+              ? `Starts ${new Date(item.startsAt).toLocaleDateString()}`
+              : formatTimeRemaining(item.endsAt)}
+          </span>
         </div>
 
         {item.actionReason &&
@@ -122,7 +126,8 @@ export function GameCard({
           </div>
         )}
 
-        <div className="mt-2 flex items-center gap-3">
+        {item.kind !== 'upcoming' && (
+          <div className="mt-2 flex items-center gap-3">
           {item.status === 'needs_action' ? (
             <>
               <button
@@ -174,7 +179,8 @@ export function GameCard({
               )}
             </>
           )}
-        </div>
+          </div>
+        )}
       </div>
     </article>
   );

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { filterAndSortFeed, formatTimeRemaining } from '../../src/popup/viewModel';
+import { translate, SUPPORTED_LOCALES } from '../../src/shared/i18n';
 import type { FreeGameItem } from '../../src/shared/types';
 
 function makeItem(overrides: Partial<FreeGameItem>): FreeGameItem {
@@ -88,5 +89,40 @@ describe('popup viewModel', () => {
     expect(formatTimeRemaining('2026-12-12T10:00:00.000Z', now)).toBe('Expired');
     expect(formatTimeRemaining('2026-12-12T17:30:00.000Z', now)).toBe('5h left');
     expect(formatTimeRemaining('2026-12-14T16:00:00.000Z', now)).toBe('2d 4h left');
+  });
+
+  it('routes upcoming items exclusively to upcoming tab and translates all 8 locales', () => {
+    const items: FreeGameItem[] = [
+      makeItem({ id: 'epic:live', store: 'epic', kind: 'giveaway', status: 'unclaimed' }),
+      makeItem({
+        id: 'epic:next',
+        store: 'epic',
+        kind: 'upcoming',
+        startsAt: '2026-12-17T00:00:00.000Z',
+        endsAt: '2026-12-24T00:00:00.000Z',
+        status: 'unclaimed',
+      }),
+    ];
+
+    const ready = filterAndSortFeed(items, {
+      storeFilter: 'all',
+      statusFilter: 'unclaimed',
+      includeNotableFree: true,
+      now,
+    });
+    expect(ready.map((i) => i.id)).toEqual(['epic:live']);
+
+    const upcoming = filterAndSortFeed(items, {
+      storeFilter: 'all',
+      statusFilter: 'upcoming',
+      includeNotableFree: true,
+      now,
+    });
+    expect(upcoming.map((i) => i.id)).toEqual(['epic:next']);
+
+    expect(SUPPORTED_LOCALES).toHaveLength(8);
+    for (const locale of SUPPORTED_LOCALES) {
+      expect(translate(locale, 'claimAll').length).toBeGreaterThan(0);
+    }
   });
 });

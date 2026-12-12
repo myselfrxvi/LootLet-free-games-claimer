@@ -284,5 +284,36 @@ describe('direct-capable store adapters', () => {
       expect(result.redeemStore).toBe('gog');
       expect(result.redeemUrl).toBe('https://www.gog.com/redeem/GOG-KEY-777');
     });
+
+    it('detects Microsoft Store and Epic redemption links for Prime keys', async () => {
+      const msItem = makeItem({
+        id: 'prime:ms-1',
+        store: 'prime',
+        offerId: 'ms-1',
+        claimUrl: 'https://gaming.amazon.com/claims/ms-1',
+      });
+      const msResult = await primeAdapter.claimDirect(msItem, {
+        cookieReader: makeCookieReader({
+          'gaming.amazon.com': [
+            { name: 'session-id', value: 'amz-sess' },
+            { name: 'csrf-token', value: 'csrf-999' },
+          ],
+        }),
+        fetchFn: async () =>
+          new Response(
+            JSON.stringify({
+              data: {
+                claimOffer: {
+                  claimCode: 'AAAAA-BBBBB-CCCCC-DDDDD-EEEEE',
+                  redemptionInstructions: 'Redeem at Microsoft Store / Xbox',
+                },
+              },
+            }),
+            { status: 200 },
+          ),
+      });
+      expect(msResult.redeemStore).toBe('microsoft');
+      expect(msResult.redeemUrl).toContain('redeem.microsoft.com');
+    });
   });
 });

@@ -20,7 +20,7 @@ export const STORE_LABELS: Record<StoreId, string> = {
   indiegala: 'IndieGala',
 };
 
-export type ItemKind = 'giveaway' | 'notable_free' | 'f2p';
+export type ItemKind = 'giveaway' | 'notable_free' | 'f2p' | 'upcoming';
 
 export type ClaimStatus =
   | 'unclaimed'
@@ -41,6 +41,8 @@ export interface FreeGameItem {
   imageUrl: string;
   kind: ItemKind;
   isDlc: boolean;
+  platform?: 'pc' | 'mobile';
+  startsAt?: string | null;
   endsAt: string | null;
   worth: string;
   reviewPercent?: number;
@@ -88,6 +90,9 @@ export interface UserSettings {
   skipDlcs: boolean;
   minSteamReviewPercent: number;
   autoClaimDirect: boolean;
+  quietTabClaiming: boolean;
+  includeEpicMobile: boolean;
+  locale: string;
 }
 
 export interface PersistedState {

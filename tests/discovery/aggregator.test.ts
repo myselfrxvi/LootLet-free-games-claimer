@@ -76,7 +76,7 @@ describe('discovery engine', () => {
     };
 
     const items = await fetchEpicFreePromotions(async () => jsonResponse(payload), now);
-    expect(items).toHaveLength(1);
+    expect(items).toHaveLength(2);
     expect(items[0]).toMatchObject({
       store: 'epic',
       title: 'Celeste',
@@ -85,6 +85,13 @@ describe('discovery engine', () => {
       worth: '$19.99',
       endsAt: '2026-12-17T16:00:00.000Z',
       claimUrl: 'https://store.epicgames.com/en-US/p/celeste',
+    });
+    expect(items[1]).toMatchObject({
+      store: 'epic',
+      title: 'Mystery Upcoming Game',
+      kind: 'upcoming',
+      startsAt: '2026-12-17T16:00:00.000Z',
+      endsAt: '2026-12-24T16:00:00.000Z',
     });
   });
 

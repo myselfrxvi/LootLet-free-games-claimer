@@ -27,14 +27,23 @@ function detectThirdPartyStore(instructions: string, code: string): {
   redeemUrl?: string;
 } {
   const lower = instructions.toLowerCase();
-  if (lower.includes('gog.com')) {
+  if (lower.includes('gog.com') || lower.includes('gog')) {
     return { store: 'gog', redeemUrl: `https://www.gog.com/redeem/${encodeURIComponent(code)}` };
   }
-  if (lower.includes('legacygames')) {
+  if (lower.includes('legacygames') || lower.includes('legacy games')) {
     return { store: 'legacy', redeemUrl: 'https://legacygames.com/primeday/' };
   }
   if (lower.includes('microsoft') || lower.includes('xbox')) {
-    return { store: 'microsoft', redeemUrl: 'https://redeem.microsoft.com/' };
+    return {
+      store: 'microsoft',
+      redeemUrl: `https://redeem.microsoft.com/?key=${encodeURIComponent(code)}`,
+    };
+  }
+  if (lower.includes('epic')) {
+    return {
+      store: 'epic',
+      redeemUrl: `https://store.epicgames.com/redeem?code=${encodeURIComponent(code)}`,
+    };
   }
   return { store: 'external' };
 }

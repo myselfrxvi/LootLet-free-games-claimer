@@ -192,6 +192,7 @@ async function runGuidedCheck(): Promise<void> {
   }
 
   const clickedLabels = new Set<string>();
+  let notifiedAttention = false;
 
   const evaluate = () => {
     const buttons = findClickableButtons();
@@ -227,6 +228,16 @@ async function runGuidedCheck(): Promise<void> {
     }
 
     if (inspection.kind === 'captcha_or_login') {
+      if (!notifiedAttention) {
+        notifiedAttention = true;
+        void chrome.runtime
+          .sendMessage({
+            type: 'CONTENT_TAB_NEEDS_ATTENTION',
+            itemId,
+            reason: inspection.reason,
+          })
+          .catch(() => {});
+      }
       renderStatusBanner(inspection.reason, itemId, {
         showConfirmButton: true,
         remainingPendingCount,

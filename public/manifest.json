@@ -34,10 +34,13 @@
     "https://www.gamerpower.com/*",
     "https://store-site-backend-static.ak.epicgames.com/*",
     "https://store-site-backend-static-ipv4.ak.epicgames.com/*",
+    "https://egs-platform-service.store.epicgames.com/*",
     "https://store.epicgames.com/*",
     "https://*.epicgames.com/*",
     "https://store.steampowered.com/*",
-    "https://steamcommunity.com/*",
+    "https://steamcommunity.com/*"
+  ],
+  "optional_host_permissions": [
     "https://www.gog.com/*",
     "https://*.gog.com/*",
     "https://gaming.amazon.com/*",

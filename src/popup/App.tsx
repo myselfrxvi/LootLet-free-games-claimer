@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { resolveLocale, translate } from '../shared/i18n';
 import { sendRuntimeMessage, type StateSnapshot } from '../shared/messaging';
 import type { ClaimStatus, StoreId } from '../shared/types';
 import { F2PVaultDrawer } from './components/F2PVaultDrawer';
@@ -167,6 +168,11 @@ export function App() {
     ).length;
   }, [snapshot]);
 
+  const upcomingCount = useMemo(() => {
+    if (!snapshot) return 0;
+    return snapshot.state.items.filter((i) => i.kind === 'upcoming').length;
+  }, [snapshot]);
+
   if (loading || !snapshot) {
     return (
       <div className="min-h-screen w-full flex items-center justify-center bg-[#F1F5FB]">
@@ -177,12 +183,15 @@ export function App() {
     );
   }
 
+  const locale = resolveLocale(snapshot.settings.locale);
+  const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+
   const headlineText =
     unclaimedCount > 0
-      ? `${unclaimedCount} Free Game${unclaimedCount === 1 ? '' : 's'} Ready`
+      ? `${unclaimedCount} ${t('gamesReady')}`
       : needsActionCount > 0
-        ? `${needsActionCount} Need Your Action`
-        : 'All Caught Up';
+        ? `${needsActionCount} ${t('needAction')}`
+        : t('allCaughtUp');
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-[#F1F5FB]">
@@ -215,14 +224,14 @@ export function App() {
                 onClick={handleRefresh}
                 className="px-2 py-1 rounded-md text-xs font-semibold text-[#1E40AF] hover:bg-[#EFF6FF] disabled:opacity-50 cursor-pointer"
               >
-                {refreshing ? 'Syncing' : 'Refresh'}
+                {refreshing ? 'Syncing' : t('refresh')}
               </button>
               <button
                 type="button"
                 onClick={() => void chrome.runtime.openOptionsPage()}
                 className="px-2 py-1 rounded-md text-xs font-medium text-[#334155] hover:text-[#09152B] hover:bg-[#F1F5FB] cursor-pointer"
               >
-                Settings
+                {t('settings')}
               </button>
             </div>
           </div>
@@ -235,7 +244,7 @@ export function App() {
                   onClick={handleOpenNextActionTab}
                   className="flex-1 py-2 px-4 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm leading-[1.3] transition cursor-pointer"
                 >
-                  Open Next ({needsActionCount})
+                  {t('openNext')} ({needsActionCount})
                 </button>
                 {needsActionCount > 1 && (
                   <button
@@ -256,7 +265,7 @@ export function App() {
               >
                 {snapshot.queue.isRunning && snapshot.queue.mode === 'giveaways'
                   ? 'Claiming...'
-                  : `Claim All (${unclaimedCount})`}
+                  : `${t('claimAll')} (${unclaimedCount})`}
               </button>
             )}
 
@@ -265,7 +274,7 @@ export function App() {
               onClick={() => setF2pOpen(true)}
               className="px-3 py-2 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#1E40AF] font-bold text-xs leading-[1.3] transition cursor-pointer"
             >
-              F2P Vault
+              {t('f2pVault')}
             </button>
           </div>
         </header>
@@ -296,20 +305,21 @@ export function App() {
 
         {/* Chunk 3: Status Tabs */}
         <nav className="flex items-center justify-between gap-2 px-4 pt-3 pb-2 bg-[#F1F5FB]">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 overflow-x-auto">
             {(
               [
-                ['unclaimed', `Ready (${unclaimedCount})`],
-                ['needs_action', `Action (${needsActionCount})`],
-                ['claimed', 'Claimed'],
-                ['all', 'All'],
+                ['unclaimed', `${t('ready')} (${unclaimedCount})`],
+                ['needs_action', `${t('action')} (${needsActionCount})`],
+                ['claimed', t('claimed')],
+                ['upcoming', `${t('upcoming')} (${upcomingCount})`],
+                ['all', t('all')],
               ] as const
             ).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setStatusFilter(key)}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold leading-[1.4] transition cursor-pointer ${
+                className={`px-2 py-1 rounded-md text-xs font-semibold leading-[1.4] whitespace-nowrap transition cursor-pointer ${
                   statusFilter === key
                     ? 'bg-white text-[#1E40AF] border border-[#D5E0F0]'
                     : 'text-[#334155] hover:text-[#09152B]'
@@ -326,7 +336,7 @@ export function App() {
               className="text-[11px] font-semibold text-[#1E40AF] hover:underline cursor-pointer shrink-0"
               title="Skip all unowned DLC giveaways"
             >
-              Skip DLCs
+              {t('skipDlcs')}
             </button>
           )}
         </nav>

@@ -1,6 +1,7 @@
 import { getAdapter } from '../adapters/registry';
 import { createCustomSteamF2PItem } from '../discovery/f2pCatalog';
 import { ALL_STORES, type SessionStatus } from '../shared/types';
+import { hasStorePermission } from '../shared/permissions';
 import {
   clearDiscoveryCache,
   loadQueue,
@@ -23,6 +24,7 @@ interface StoredTabClaimEntry {
   itemId: string;
   claimUrl: string;
   awaitingLogin: boolean;
+  autoCloseOnClaim: boolean;
 }
 
 async function getTabClaimMap(): Promise<Record<string, StoredTabClaimEntry>> {
@@ -55,14 +57,29 @@ async function configurePollAlarm(): Promise<void> {
 }
 
 async function checkAllStoreSessions(): Promise<SessionStatus[]> {
-  return Promise.all(ALL_STORES.map((store) => getAdapter(store).checkSession()));
+  return Promise.all(
+    ALL_STORES.map(async (store) => {
+      const adapter = getAdapter(store);
+      const permitted = await hasStorePermission(store);
+      if (!permitted) {
+        return { store, loggedIn: false, loginUrl: adapter.loginUrl };
+      }
+      return adapter.checkSession();
+    }),
+  );
 }
 
-async function openActionTabForItem(itemId: string): Promise<number | null> {
+async function openActionTabForItem(
+  itemId: string,
+  options: { active?: boolean; autoCloseOnClaim?: boolean } = {},
+): Promise<number | null> {
   const state = await loadState();
   const item =
     state.items.find((i) => i.id === itemId) ?? state.f2pItems.find((i) => i.id === itemId);
   if (!item) return null;
+
+  const active = options.active ?? true;
+  const autoCloseOnClaim = options.autoCloseOnClaim ?? false;
 
   // Reuse an already-open tab for the same item if it still exists
   const map = await getTabClaimMap();
@@ -71,9 +88,11 @@ async function openActionTabForItem(itemId: string): Promise<number | null> {
     const existingTabId = Number(tabIdStr);
     const existingTab = await chrome.tabs.get(existingTabId).catch(() => null);
     if (existingTab?.id !== undefined) {
-      await chrome.tabs.update(existingTab.id, { active: true });
-      if (existingTab.windowId !== undefined) {
-        await chrome.windows.update(existingTab.windowId, { focused: true }).catch(() => {});
+      if (active) {
+        await chrome.tabs.update(existingTab.id, { active: true });
+        if (existingTab.windowId !== undefined) {
+          await chrome.windows.update(existingTab.windowId, { focused: true }).catch(() => {});
+        }
       }
       return existingTab.id;
     }
@@ -87,12 +106,18 @@ async function openActionTabForItem(itemId: string): Promise<number | null> {
   const awaitingLogin = !session.loggedIn;
   const targetUrl = awaitingLogin ? session.loginUrl : claimUrl;
 
-  const tab = await chrome.tabs.create({ url: targetUrl, active: true });
+  // Never open a background tab if login is needed; open active only when user requested
+  if (!active && awaitingLogin) {
+    return null;
+  }
+
+  const tab = await chrome.tabs.create({ url: targetUrl, active });
   if (tab.id !== undefined) {
     await setTabClaimEntry(tab.id, {
       itemId: item.id,
       claimUrl,
       awaitingLogin,
+      autoCloseOnClaim,
     });
     return tab.id;
   }
@@ -153,7 +178,16 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
       }
       case 'START_CLAIM_ALL': {
         const summary = await runTwoPassClaimQueue({ mode: 'giveaways' });
-        sendResponse({ summary, ...(await buildSnapshot()) });
+        const snap = await buildSnapshot();
+        if (snap.settings.quietTabClaiming) {
+          const quietCandidates = snap.state.items
+            .filter((i) => i.status === 'needs_action' && i.kind !== 'upcoming')
+            .slice(0, 3);
+          for (const item of quietCandidates) {
+            await openActionTabForItem(item.id, { active: false, autoCloseOnClaim: true });
+          }
+        }
+        sendResponse({ summary, ...snap });
         return;
       }
       case 'START_F2P_VAULT': {
@@ -308,6 +342,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
           itemId: entry.itemId,
           claimUrl: entry.claimUrl,
           awaitingLogin: entry.awaitingLogin,
+          autoCloseOnClaim: entry.autoCloseOnClaim,
           remainingPendingCount,
         };
         sendResponse(context);
@@ -325,20 +360,44 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         sendResponse({ ok: true });
         return;
       }
+      case 'CONTENT_TAB_NEEDS_ATTENTION': {
+        const tabId = sender.tab?.id;
+        if (tabId !== undefined) {
+          const map = await getTabClaimMap();
+          const entry = map[String(tabId)];
+          if (entry) {
+            await setTabClaimEntry(tabId, { ...entry, autoCloseOnClaim: false });
+          }
+          await updateItem(message.itemId, {
+            status: 'needs_action',
+            actionReason: message.reason,
+          });
+          await chrome.tabs.update(tabId, { active: true }).catch(() => {});
+        }
+        sendResponse({ ok: true });
+        return;
+      }
       case 'CONTENT_CLAIM_EVENT': {
         await updateItem(message.itemId, {
           status: message.status,
           actionReason: undefined,
           claimedAt: message.status === 'claimed' ? new Date().toISOString() : undefined,
         });
-        if (sender.tab?.id !== undefined && message.status === 'claimed') {
-          await removeTabClaimItem(sender.tab.id);
+        const tabId = sender.tab?.id;
+        let shouldAutoClose = false;
+        if (tabId !== undefined && message.status === 'claimed') {
+          const map = await getTabClaimMap();
+          shouldAutoClose = Boolean(map[String(tabId)]?.autoCloseOnClaim);
+          await removeTabClaimItem(tabId);
         }
         const state = await loadState();
         await syncBadgeAndNotify(state.items);
         const remainingPendingCount = state.items.filter(
           (i) => i.status === 'needs_action' && i.id !== message.itemId,
         ).length;
+        if (shouldAutoClose && tabId !== undefined) {
+          void chrome.tabs.remove(tabId).catch(() => {});
+        }
         sendResponse({ ok: true, remainingPendingCount });
         return;
       }

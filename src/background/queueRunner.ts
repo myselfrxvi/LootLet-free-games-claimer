@@ -108,6 +108,7 @@ export async function runTwoPassClaimQueue(
 
     const enabledSet = new Set(settings.enabledStores);
     const candidates = pool.filter((item) => {
+      if (item.kind === 'upcoming') return false;
       if (request.itemIds?.length) return request.itemIds.includes(item.id);
       if (!enabledSet.has(item.store)) return false;
       if (request.silentOnly && !getAdapterFn(item.store).supportsDirectClaim) {
@@ -231,6 +232,7 @@ export async function refreshAndSync(deps: QueueRunnerDeps = {}): Promise<void> 
     includeNotableFree: settings.includeNotableFree,
     skipDlcs: settings.skipDlcs,
     minSteamReviewPercent: settings.minSteamReviewPercent,
+    includeEpicMobile: settings.includeEpicMobile,
     fetchFn: deps.fetchFn,
     now,
   });

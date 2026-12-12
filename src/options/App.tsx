@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { LOCALE_LABELS } from '../shared/i18n';
 import { sendRuntimeMessage, type StateSnapshot } from '../shared/messaging';
+import { requestStorePermission } from '../shared/permissions';
 import { ALL_STORES, STORE_LABELS, type StoreId, type UserSettings } from '../shared/types';
 
 export function OptionsApp() {
@@ -33,8 +35,12 @@ export function OptionsApp() {
     }
   };
 
-  const toggleStore = (store: StoreId) => {
+  const toggleStore = async (store: StoreId) => {
     const exists = settings.enabledStores.includes(store);
+    if (!exists) {
+      const granted = await requestStorePermission(store);
+      if (!granted) return;
+    }
     const nextStores = exists
       ? settings.enabledStores.filter((s) => s !== store)
       : [...settings.enabledStores, store];
@@ -84,7 +90,7 @@ export function OptionsApp() {
                   <input
                     type="checkbox"
                     checked={checked}
-                    onChange={() => toggleStore(store)}
+                    onChange={() => void toggleStore(store)}
                     className="accent-[#1D4ED8]"
                   />
                   <span>{STORE_LABELS[store]}</span>
@@ -193,6 +199,56 @@ export function OptionsApp() {
               <option value={50}>50%+ Mixed or better</option>
               <option value={70}>70%+ Mostly Positive</option>
               <option value={80}>80%+ Very Positive</option>
+            </select>
+          </div>
+
+          <label className="flex items-center justify-between gap-4 cursor-pointer">
+            <div>
+              <div className="text-xs font-semibold">Quiet Background Tab Claiming (Epic)</div>
+              <div className="text-[11px] text-[#4E607D]">
+                Attempt Epic checkout in a background tab and auto-close on success; focuses only if login or CAPTCHA appears
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.quietTabClaiming}
+              onChange={(e) => void updateSettings({ quietTabClaiming: e.target.checked })}
+              className="accent-[#1D4ED8]"
+            />
+          </label>
+
+          <label className="flex items-center justify-between gap-4 cursor-pointer">
+            <div>
+              <div className="text-xs font-semibold">Include Epic Mobile Free Games</div>
+              <div className="text-[11px] text-[#4E607D]">
+                Track Epic&apos;s weekly free mobile giveaways alongside PC offers
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.includeEpicMobile}
+              onChange={(e) => void updateSettings({ includeEpicMobile: e.target.checked })}
+              className="accent-[#1D4ED8]"
+            />
+          </label>
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <div className="text-xs font-semibold">Language</div>
+              <div className="text-[11px] text-[#4E607D]">
+                Choose popup language (8 languages supported)
+              </div>
+            </div>
+            <select
+              value={settings.locale}
+              onChange={(e) => void updateSettings({ locale: e.target.value })}
+              className="rounded-lg bg-[#F6F8FC] border border-[#DCE5F2] px-2.5 py-1.5 text-xs font-medium text-[#0F1F3D] focus:outline-none focus:border-[#1D4ED8]"
+            >
+              {Object.entries(LOCALE_LABELS).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
             </select>
           </div>
         </section>

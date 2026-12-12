@@ -1,5 +1,5 @@
 import type { FreeGameItem, StoreId } from '../shared/types';
-import { fetchEpicFreePromotions } from './epicFeed';
+import { fetchEpicFreePromotions, fetchEpicMobileFreeGames } from './epicFeed';
 import { getF2PVaultCatalog } from './f2pCatalog';
 import { fetchGamerPowerGiveaways } from './gamerpower';
 import { fetchGogFreePromotions } from './gogFeed';
@@ -10,6 +10,7 @@ export interface DiscoveryRefreshOptions {
   includeNotableFree: boolean;
   skipDlcs?: boolean;
   minSteamReviewPercent?: number;
+  includeEpicMobile?: boolean;
   fetchFn?: typeof fetch;
   now?: Date;
 }
@@ -45,6 +46,9 @@ export async function refreshDiscoveryFeeds(
         return [];
       }),
     );
+    if (options.includeEpicMobile) {
+      nativeTasks.push(fetchEpicMobileFreeGames(fetchFn).catch(() => []));
+    }
   }
   if (enabledSet.has('steam')) {
     nativeTasks.push(

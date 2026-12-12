@@ -34,7 +34,7 @@ export function countUnclaimedPrimary(
 ): FreeGameItem[] {
   const nowMs = now.getTime();
   return items.filter((item) => {
-    if (item.kind === 'f2p') return false;
+    if (item.kind === 'f2p' || item.kind === 'upcoming') return false;
     if (item.kind === 'notable_free' && !includeNotableFree) return false;
     if (item.endsAt) {
       const endMs = Date.parse(item.endsAt);

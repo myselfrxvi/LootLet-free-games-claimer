@@ -1,6 +1,6 @@
 import type { FreeGameItem, StoreId } from '../shared/types';
 
-export type StatusFilter = 'unclaimed' | 'needs_action' | 'claimed' | 'all';
+export type StatusFilter = 'unclaimed' | 'needs_action' | 'claimed' | 'upcoming' | 'all';
 
 export interface FeedFilterOptions {
   storeFilter: StoreId | 'all';
@@ -30,6 +30,13 @@ export function filterAndSortFeed(
     if (item.kind === 'f2p') return false;
     if (item.kind === 'notable_free' && !options.includeNotableFree) return false;
     if (options.storeFilter !== 'all' && item.store !== options.storeFilter) return false;
+
+    if (options.statusFilter === 'upcoming') {
+      return item.kind === 'upcoming';
+    }
+    if (item.kind === 'upcoming' && options.statusFilter !== 'all') {
+      return false;
+    }
 
     const isExpired = Boolean(item.endsAt && Date.parse(item.endsAt) <= nowMs);
     if (isExpired && (options.statusFilter === 'unclaimed' || options.statusFilter === 'needs_action')) {

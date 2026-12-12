@@ -32,6 +32,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
   skipDlcs: false,
   minSteamReviewPercent: 0,
   autoClaimDirect: false,
+  quietTabClaiming: true,
+  includeEpicMobile: true,
+  locale: 'auto',
 };
 
 export const DEFAULT_QUEUE: QueueState = {
@@ -154,6 +157,15 @@ export async function loadSettings(
       typeof raw?.autoClaimDirect === 'boolean'
         ? raw.autoClaimDirect
         : DEFAULT_SETTINGS.autoClaimDirect,
+    quietTabClaiming:
+      typeof raw?.quietTabClaiming === 'boolean'
+        ? raw.quietTabClaiming
+        : DEFAULT_SETTINGS.quietTabClaiming,
+    includeEpicMobile:
+      typeof raw?.includeEpicMobile === 'boolean'
+        ? raw.includeEpicMobile
+        : DEFAULT_SETTINGS.includeEpicMobile,
+    locale: typeof raw?.locale === 'string' ? raw.locale : DEFAULT_SETTINGS.locale,
   };
 }
 

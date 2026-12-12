@@ -58,6 +58,11 @@ export const indiegalaAdapter: StoreAdapter = {
           if (addRes.ok) {
             const addText = (await addRes.text()).toLowerCase();
             if (addText.includes('"status":"ok"') || addText.includes('success') || addText.includes('added')) {
+              // Opportunistically spin IndieGala's daily Wheel of Fortune while session is active
+              await fetchFn('https://www.indiegala.com/api/wheel/spin', {
+                method: 'POST',
+                credentials: 'include',
+              }).catch(() => {});
               return { status: 'claimed', message: 'Claimed on IndieGala' };
             }
           }
