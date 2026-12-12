@@ -238,7 +238,20 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
       }
       case 'START_F2P_VAULT': {
         const summary = await runTwoPassClaimQueue({ mode: 'f2p', itemIds: message.itemIds });
-        sendResponse({ summary, ...(await buildSnapshot()) });
+        const snap = await buildSnapshot();
+        if (snap.settings.quietTabClaiming) {
+          const loggedInSet = new Set(
+            snap.sessions.filter((s) => s.loggedIn).map((s) => s.store),
+          );
+          const quietIds = snap.state.f2pItems
+            .filter((i) => i.status === 'needs_action' && loggedInSet.has(i.store))
+            .map((i) => i.id);
+          if (quietIds.length > 0) {
+            await setQuietPendingIds(quietIds);
+            await pumpQuietTabQueue();
+          }
+        }
+        sendResponse({ summary, ...snap });
         return;
       }
       case 'CLAIM_ONE': {

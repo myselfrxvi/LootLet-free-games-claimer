@@ -210,24 +210,30 @@ export const steamAdapter: StoreAdapter = {
         subid: subId,
       }).toString();
 
-      const res = await fetchFn(STEAM_ADD_LICENSE_URL, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-          'X-Requested-With': 'XMLHttpRequest',
-        },
-        body: formBody,
-      });
+      try {
+        const res = await fetchFn(STEAM_ADD_LICENSE_URL, {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          },
+          body: formBody,
+        });
 
-      const text = await res.text();
-      lastResult = classifySteamResponse(text, res.status);
-      if (
-        lastResult.status === 'claimed' ||
-        lastResult.status === 'already_owned' ||
-        lastResult.status === 'skipped'
-      ) {
-        return lastResult;
+        const text = await res.text();
+        lastResult = classifySteamResponse(text, res.status);
+        if (
+          lastResult.status === 'claimed' ||
+          lastResult.status === 'already_owned' ||
+          lastResult.status === 'skipped'
+        ) {
+          return lastResult;
+        }
+      } catch {
+        lastResult = {
+          status: 'needs_action',
+          actionReason: 'Open Steam tab to claim',
+        };
       }
     }
 

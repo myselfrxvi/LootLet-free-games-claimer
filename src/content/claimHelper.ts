@@ -168,6 +168,75 @@ async function syncEpicFreeGamesHub(): Promise<void> {
   }
 }
 
+async function trySameOriginSteamClaim(itemId: string): Promise<'claimed' | 'skipped' | 'none'> {
+  if (window.location.hostname !== 'store.steampowered.com') {
+    return 'none';
+  }
+  const sessionMatch = document.cookie.match(/(?:^|;\s*)sessionid=([^;]+)/);
+  const sessionId = sessionMatch?.[1];
+  if (!sessionId) return 'none';
+
+  const html = document.documentElement?.innerHTML ?? '';
+  const subIds = new Set<string>();
+  for (const m of html.matchAll(/AddFreeLicense\s*\(\s*(\d+)/gi)) {
+    if (m[1]) subIds.add(m[1]);
+  }
+  for (const m of html.matchAll(/addToCart\s*\(\s*(\d+)/gi)) {
+    if (m[1]) subIds.add(m[1]);
+  }
+  if (subIds.size === 0) {
+    for (const m of html.matchAll(/name=["']subid["'][^>]*value=["'](\d+)["']/gi)) {
+      if (m[1]) subIds.add(m[1]);
+    }
+  }
+  if (subIds.size === 0) return 'none';
+
+  for (const subId of subIds) {
+    try {
+      const res = await fetch('/checkout/addfreelicense', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: new URLSearchParams({
+          action: 'add_to_cart',
+          sessionid: decodeURIComponent(sessionId),
+          subid: subId,
+        }).toString(),
+      });
+      const text = await res.text();
+      const lower = text.toLowerCase();
+      if (lower.includes('requires ownership of another product') || lower.includes('must own the base game')) {
+        await chrome.runtime.sendMessage({ type: 'CONTENT_CLAIM_EVENT', itemId, status: 'skipped' }).catch(() => {});
+        return 'skipped';
+      }
+      try {
+        const json = JSON.parse(text) as { success?: number; purchaseresultdetail?: number };
+        if (json.purchaseresultdetail === 24) {
+          await chrome.runtime.sendMessage({ type: 'CONTENT_CLAIM_EVENT', itemId, status: 'skipped' }).catch(() => {});
+          return 'skipped';
+        }
+        if (json.purchaseresultdetail === 9 || json.success === 1 || json.purchaseresultdetail === 0) {
+          await chrome.runtime.sendMessage({ type: 'CONTENT_CLAIM_EVENT', itemId, status: 'claimed' }).catch(() => {});
+          return 'claimed';
+        }
+      } catch {
+        if (
+          res.ok &&
+          (lower.includes('add_free_content_success') ||
+            lower.includes('has been added to your account') ||
+            lower.includes('already in your steam library'))
+        ) {
+          await chrome.runtime.sendMessage({ type: 'CONTENT_CLAIM_EVENT', itemId, status: 'claimed' }).catch(() => {});
+          return 'claimed';
+        }
+      }
+    } catch {
+      // Try next subId
+    }
+  }
+  return 'none';
+}
+
 async function runGuidedCheck(): Promise<void> {
   if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
 
@@ -183,6 +252,25 @@ async function runGuidedCheck(): Promise<void> {
 
   if (!context?.itemId) return;
   const { itemId, claimUrl, awaitingLogin, remainingPendingCount } = context;
+
+  // Attempt same-origin Steam addfreelicense directly from store.steampowered.com
+  if (window === window.top && window.location.hostname === 'store.steampowered.com') {
+    const steamOutcome = await trySameOriginSteamClaim(itemId);
+    if (steamOutcome === 'claimed') {
+      renderStatusBanner('Added to your Steam library!', itemId, {
+        showConfirmButton: false,
+        remainingPendingCount,
+      });
+      return;
+    }
+    if (steamOutcome === 'skipped') {
+      renderStatusBanner('Skipped — requires owning the base game.', itemId, {
+        showConfirmButton: false,
+        remainingPendingCount,
+      });
+      return;
+    }
+  }
 
   // After sign-in completes, redirect straight to the game's claim URL instead of sitting on store home
   if (awaitingLogin && !detectLoginForm() && claimUrl && !window.location.href.startsWith(claimUrl)) {

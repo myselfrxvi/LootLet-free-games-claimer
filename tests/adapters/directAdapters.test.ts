@@ -248,6 +248,23 @@ describe('direct-capable store adapters', () => {
       expect(pkgGroupResult.status).toBe('claimed');
     });
 
+    it('falls back to needs_action instead of throwing when Steam POST throws Failed to fetch', async () => {
+      const result = await steamAdapter.claimDirect(makeItem({ subIds: ['73000'] }), {
+        cookieReader: makeCookieReader({
+          'store.steampowered.com': [
+            { name: 'steamLoginSecure', value: 'token-123' },
+            { name: 'sessionid', value: 'sess-abc' },
+          ],
+        }),
+        fetchFn: async () => {
+          throw new TypeError('Failed to fetch');
+        },
+      });
+
+      expect(result.status).toBe('needs_action');
+      expect(result.actionReason).toMatch(/steam/i);
+    });
+
     it('detects already owned packages cleanly', async () => {
       const result = await steamAdapter.claimDirect(makeItem({ subIds: ['888222'] }), {
         cookieReader: makeCookieReader({
