@@ -96,6 +96,10 @@ export function App() {
     await sendRuntimeMessage({ type: 'OPEN_NEXT_ACTION_TAB' });
   };
 
+  const handleOpenBatchTabs = async () => {
+    await sendRuntimeMessage({ type: 'OPEN_BATCH_ACTION_TABS', limit: 5 });
+  };
+
   const handleDismissErrors = async () => {
     const data = await sendRuntimeMessage<StateSnapshot>({ type: 'DISMISS_ERRORS' });
     setSnapshot(data);
@@ -249,13 +253,24 @@ export function App() {
               <span className="font-bold">{needsActionCount}</span> game(s) need sign-in,
               checkout, or verification.
             </div>
-            <button
-              type="button"
-              onClick={handleOpenNextActionTab}
-              className="shrink-0 px-2.5 py-1 rounded-md bg-[#F97316] hover:bg-[#EA580C] text-white text-[11px] font-bold cursor-pointer"
-            >
-              Open Next Tab
-            </button>
+            <div className="shrink-0 flex items-center gap-1.5">
+              {needsActionCount > 1 && (
+                <button
+                  type="button"
+                  onClick={handleOpenBatchTabs}
+                  className="px-2 py-1 rounded-md bg-white border border-[#FDBA74] hover:bg-[#FFEDD5] text-[#C2410C] text-[11px] font-semibold cursor-pointer"
+                >
+                  Open 5
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleOpenNextActionTab}
+                className="px-2.5 py-1 rounded-md bg-[#F97316] hover:bg-[#EA580C] text-white text-[11px] font-bold cursor-pointer"
+              >
+                Open Next
+              </button>
+            </div>
           </div>
         )}
 

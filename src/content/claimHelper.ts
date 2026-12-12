@@ -39,6 +39,10 @@ function renderStatusBanner(
   itemId: string,
   options: { showConfirmButton: boolean; remainingPendingCount: number },
 ): void {
+  // Only render visual floating banner in the top-level window, never inside checkout iframes
+  if (window !== window.top) {
+    return;
+  }
   const nextKey = `${itemId}|${options.showConfirmButton}|${options.remainingPendingCount}|${message}`;
   if (nextKey === lastRenderKey && document.getElementById(BANNER_ID)) {
     return;

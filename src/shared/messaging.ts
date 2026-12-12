@@ -9,6 +9,7 @@ export type RuntimeMessage =
   | { type: 'ADD_CUSTOM_F2P'; appOrSubId: string; title?: string }
   | { type: 'OPEN_ACTION_TAB'; itemId: string }
   | { type: 'OPEN_NEXT_ACTION_TAB' }
+  | { type: 'OPEN_BATCH_ACTION_TABS'; limit?: number }
   | { type: 'MARK_ITEM_STATUS'; itemId: string; status: ClaimStatus }
   | { type: 'CHECK_ALL_SESSIONS' }
   | { type: 'SAVE_SETTINGS'; patch: Partial<UserSettings> }

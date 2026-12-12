@@ -27,9 +27,15 @@ const FALLBACK_CLAIMED_PHRASES = [
 
 const SAFE_CLAIM_BUTTON_LABELS = [
   'get',
+  'get free',
   'get it free',
+  'add to cart',
+  'check out',
+  'checkout',
   'claim',
   'claim game',
+  'claim this game',
+  'claim your copy',
   'claim now',
   'add to account',
   'add to library',

@@ -198,6 +198,16 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         sendResponse({ openedItemId: nextPending?.id ?? null });
         return;
       }
+      case 'OPEN_BATCH_ACTION_TABS': {
+        const state = await loadState();
+        const limit = message.limit ?? 5;
+        const pending = state.items.filter((i) => i.status === 'needs_action').slice(0, limit);
+        for (const item of pending) {
+          await openActionTabForItem(item.id);
+        }
+        sendResponse({ openedCount: pending.length });
+        return;
+      }
       case 'MARK_ITEM_STATUS': {
         await updateItem(message.itemId, {
           status: message.status,
