@@ -101,6 +101,36 @@ describe('hybrid store adapters and page inspector', () => {
     expect(res).toEqual({ kind: 'requires_base_game', reason: 'Requires base game' });
   });
 
+  it('pickNextAutoClickLabel handles Epic age-gate Continue and itch.io free download skip', () => {
+    const clicked = new Set<string>();
+    expect(
+      pickNextAutoClickLabel(
+        {
+          hasCaptcha: false,
+          hasLoginForm: false,
+          bodyText: 'Mature content warning',
+          candidateButtons: ['Continue'],
+        },
+        clicked,
+      ),
+    ).toEqual({ kind: 'ready_to_click', buttonText: 'Continue' });
+
+    expect(
+      pickNextAutoClickLabel(
+        {
+          hasCaptcha: false,
+          hasLoginForm: false,
+          bodyText: 'Name your own price',
+          candidateButtons: ['No thanks, just take me to the downloads'],
+        },
+        clicked,
+      ),
+    ).toEqual({
+      kind: 'ready_to_click',
+      buttonText: 'No thanks, just take me to the downloads',
+    });
+  });
+
   it('itchAdapter and humbleAdapter check sessions and detect ownership or interactive fallback', async () => {
     const itchOwned = await itchAdapter.claimDirect(
       makeItem('itch', 'https://creator.itch.io/indie-gem'),

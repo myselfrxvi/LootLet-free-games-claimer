@@ -19,6 +19,8 @@ import { ensureQueueRecovered, refreshAndSync, runTwoPassClaimQueue } from './qu
 
 const POLL_ALARM_NAME = 'fgc_poll_feeds';
 const TAB_CONTEXT_KEY = 'fgc_active_tab_claims';
+const QUIET_QUEUE_KEY = 'fgc_quiet_pending_ids';
+const MAX_CONCURRENT_QUIET_TABS = 2;
 
 interface StoredTabClaimEntry {
   itemId: string;
@@ -44,6 +46,36 @@ async function removeTabClaimItem(tabId: number): Promise<void> {
   const map = await getTabClaimMap();
   delete map[String(tabId)];
   await chrome.storage.local.set({ [TAB_CONTEXT_KEY]: map });
+}
+
+async function getQuietPendingIds(): Promise<string[]> {
+  const data = await chrome.storage.local.get(QUIET_QUEUE_KEY);
+  const raw = data[QUIET_QUEUE_KEY];
+  return Array.isArray(raw) ? (raw as string[]) : [];
+}
+
+async function setQuietPendingIds(ids: string[]): Promise<void> {
+  await chrome.storage.local.set({ [QUIET_QUEUE_KEY]: ids });
+}
+
+async function pumpQuietTabQueue(): Promise<void> {
+  const settings = await loadSettings();
+  if (!settings.quietTabClaiming) return;
+
+  const [pendingIds, tabMap] = await Promise.all([getQuietPendingIds(), getTabClaimMap()]);
+  if (!pendingIds.length) return;
+
+  const activeQuietCount = Object.values(tabMap).filter((e) => e.autoCloseOnClaim).length;
+  const slots = Math.max(0, MAX_CONCURRENT_QUIET_TABS - activeQuietCount);
+  if (slots === 0) return;
+
+  const toLaunch = pendingIds.slice(0, slots);
+  const remaining = pendingIds.slice(slots);
+  await setQuietPendingIds(remaining);
+
+  for (const itemId of toLaunch) {
+    await openActionTabForItem(itemId, { active: false, autoCloseOnClaim: true });
+  }
 }
 
 async function configurePollAlarm(): Promise<void> {
@@ -157,7 +189,10 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-  void removeTabClaimItem(tabId);
+  void (async () => {
+    await removeTabClaimItem(tabId);
+    await pumpQuietTabQueue();
+  })();
 });
 
 chrome.notifications.onClicked.addListener(() => {
@@ -179,15 +214,26 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
       case 'START_CLAIM_ALL': {
         const summary = await runTwoPassClaimQueue({ mode: 'giveaways' });
         const snap = await buildSnapshot();
+        let quietTabsQueued = 0;
         if (snap.settings.quietTabClaiming) {
-          const quietCandidates = snap.state.items
-            .filter((i) => i.status === 'needs_action' && i.kind !== 'upcoming')
-            .slice(0, 3);
-          for (const item of quietCandidates) {
-            await openActionTabForItem(item.id, { active: false, autoCloseOnClaim: true });
+          const loggedInSet = new Set(
+            snap.sessions.filter((s) => s.loggedIn).map((s) => s.store),
+          );
+          const quietIds = snap.state.items
+            .filter(
+              (i) =>
+                i.status === 'needs_action' &&
+                i.kind !== 'upcoming' &&
+                loggedInSet.has(i.store),
+            )
+            .map((i) => i.id);
+          quietTabsQueued = quietIds.length;
+          if (quietIds.length > 0) {
+            await setQuietPendingIds(quietIds);
+            await pumpQuietTabQueue();
           }
         }
-        sendResponse({ summary, ...snap });
+        sendResponse({ summary, quietTabsQueued, ...snap });
         return;
       }
       case 'START_F2P_VAULT': {
@@ -396,8 +442,9 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
           (i) => i.status === 'needs_action' && i.id !== message.itemId,
         ).length;
         if (shouldAutoClose && tabId !== undefined) {
-          void chrome.tabs.remove(tabId).catch(() => {});
+          await chrome.tabs.remove(tabId).catch(() => {});
         }
+        await pumpQuietTabQueue();
         sendResponse({ ok: true, remainingPendingCount });
         return;
       }

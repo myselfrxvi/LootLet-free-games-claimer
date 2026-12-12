@@ -62,6 +62,7 @@
       "matches": [
         "https://store.epicgames.com/*",
         "https://www.epicgames.com/*",
+        "https://*.epicgames.com/*",
         "https://store.steampowered.com/*",
         "https://www.gog.com/*",
         "https://gaming.amazon.com/*",

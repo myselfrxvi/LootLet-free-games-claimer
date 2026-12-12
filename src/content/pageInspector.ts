@@ -38,6 +38,8 @@ const SAFE_CLAIM_BUTTON_LABELS = [
   'get',
   'get free',
   'get it free',
+  'get it now',
+  'get the game',
   'add to cart',
   'check out',
   'checkout',
@@ -46,11 +48,15 @@ const SAFE_CLAIM_BUTTON_LABELS = [
   'claim this game',
   'claim your copy',
   'claim now',
+  'yes, claim it',
+  'go to giveaway',
   'add to account',
   'add to library',
   'place order',
   'get free game',
   'download or claim',
+  'no thanks, just take me to the downloads',
+  'continue',
 ];
 
 export function inspectPageState(signals: PageSignals): PageInspection {

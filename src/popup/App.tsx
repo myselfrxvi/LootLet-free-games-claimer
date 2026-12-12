@@ -60,6 +60,7 @@ export function App() {
     try {
       const data = await sendRuntimeMessage<
         StateSnapshot & {
+          quietTabsQueued?: number;
           summary?: {
             claimedCount: number;
             alreadyOwnedCount: number;
@@ -69,8 +70,14 @@ export function App() {
       >({ type: 'START_CLAIM_ALL' });
       setSnapshot(data);
       if (data.summary) {
+        const bgNote =
+          data.quietTabsQueued && data.quietTabsQueued > 0
+            ? ` · Auto-claiming ${data.quietTabsQueued} in background`
+            : data.summary.needsActionCount > 0
+              ? ` · ${data.summary.needsActionCount} Action`
+              : '';
         setRunNotice(
-          `Claimed ${data.summary.claimedCount} · Owned ${data.summary.alreadyOwnedCount} · ${data.summary.needsActionCount} Action`,
+          `Claimed ${data.summary.claimedCount} · Owned ${data.summary.alreadyOwnedCount}${bgNote}`,
         );
       }
     } catch {
@@ -114,10 +121,6 @@ export function App() {
 
   const handleOpenNextActionTab = async () => {
     await sendRuntimeMessage({ type: 'OPEN_NEXT_ACTION_TAB' });
-  };
-
-  const handleOpenBatchTabs = async () => {
-    await sendRuntimeMessage({ type: 'OPEN_BATCH_ACTION_TABS', limit: 5 });
   };
 
   const handleDismissErrors = async () => {
@@ -271,35 +274,25 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            {unclaimedCount === 0 && needsActionCount > 0 && !snapshot.queue.isRunning ? (
-              <>
-                <button
-                  type="button"
-                  onClick={handleOpenNextActionTab}
-                  className="flex-1 py-2 px-4 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm leading-[1.3] transition cursor-pointer"
-                >
-                  {t('openNext')} ({needsActionCount})
-                </button>
-                {needsActionCount > 1 && (
-                  <button
-                    type="button"
-                    onClick={handleOpenBatchTabs}
-                    className="px-3 py-2 rounded-lg bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FDBA74] text-[#C2410C] font-semibold text-xs leading-[1.3] transition cursor-pointer"
-                  >
-                    Open 5
-                  </button>
-                )}
-              </>
-            ) : (
+            <button
+              type="button"
+              disabled={snapshot.queue.isRunning || unclaimedCount + needsActionCount === 0}
+              onClick={handleClaimAll}
+              className="flex-1 py-2 px-4 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-sm leading-[1.3] transition cursor-pointer"
+            >
+              {snapshot.queue.isRunning && snapshot.queue.mode === 'giveaways'
+                ? 'Claiming...'
+                : `${t('claimAll')} (${unclaimedCount + needsActionCount})`}
+            </button>
+
+            {needsActionCount > 0 && !snapshot.queue.isRunning && (
               <button
                 type="button"
-                disabled={snapshot.queue.isRunning || unclaimedCount + needsActionCount === 0}
-                onClick={handleClaimAll}
-                className="flex-1 py-2 px-4 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-sm leading-[1.3] transition cursor-pointer"
+                onClick={handleOpenNextActionTab}
+                title="Open next pending tab manually"
+                className="px-3 py-2 rounded-lg bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FDBA74] text-[#C2410C] font-semibold text-xs leading-[1.3] transition cursor-pointer"
               >
-                {snapshot.queue.isRunning && snapshot.queue.mode === 'giveaways'
-                  ? 'Claiming...'
-                  : `${t('claimAll')} (${unclaimedCount})`}
+                {t('openNext')}
               </button>
             )}
 
