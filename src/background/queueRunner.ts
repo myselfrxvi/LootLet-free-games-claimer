@@ -9,7 +9,6 @@ import {
   saveItems,
   saveQueue,
   updateItem,
-  type StorageAreaLike,
 } from '../shared/storage';
 import type { FreeGameItem, StoreAdapter, StoreId } from '../shared/types';
 import { syncBadgeAndNotify, type NotifierDeps } from './notifier';

@@ -1,0 +1,262 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { sendRuntimeMessage, type StateSnapshot } from '../shared/messaging';
+import type { ClaimStatus, StoreId } from '../shared/types';
+import { F2PVaultDrawer } from './components/F2PVaultDrawer';
+import { GameCard } from './components/GameCard';
+import { StoreStrip } from './components/StoreStrip';
+import { filterAndSortFeed, type StatusFilter } from './viewModel';
+
+export function App() {
+  const [snapshot, setSnapshot] = useState<StateSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [storeFilter, setStoreFilter] = useState<StoreId | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('unclaimed');
+  const [f2pOpen, setF2pOpen] = useState(false);
+
+  const loadSnapshot = useCallback(async () => {
+    try {
+      const data = await sendRuntimeMessage<StateSnapshot>({ type: 'GET_STATE' });
+      setSnapshot(data);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSnapshot();
+  }, [loadSnapshot]);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      const data = await sendRuntimeMessage<StateSnapshot>({ type: 'REFRESH_FEEDS' });
+      setSnapshot(data);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleClaimAll = async () => {
+    setSnapshot((prev) =>
+      prev ? { ...prev, queue: { ...prev.queue, isRunning: true, mode: 'giveaways' } } : prev,
+    );
+    const data = await sendRuntimeMessage<StateSnapshot>({ type: 'START_CLAIM_ALL' });
+    setSnapshot(data);
+  };
+
+  const handleClaimAllF2P = async () => {
+    setSnapshot((prev) =>
+      prev ? { ...prev, queue: { ...prev.queue, isRunning: true, mode: 'f2p' } } : prev,
+    );
+    const data = await sendRuntimeMessage<StateSnapshot>({ type: 'START_F2P_VAULT' });
+    setSnapshot(data);
+  };
+
+  const handleClaimOne = async (itemId: string) => {
+    const data = await sendRuntimeMessage<StateSnapshot>({ type: 'CLAIM_ONE', itemId });
+    setSnapshot(data);
+  };
+
+  const handleMarkStatus = async (itemId: string, status: ClaimStatus) => {
+    const data = await sendRuntimeMessage<StateSnapshot>({
+      type: 'MARK_ITEM_STATUS',
+      itemId,
+      status,
+    });
+    setSnapshot(data);
+  };
+
+  const handleOpenActionTab = async (itemId: string) => {
+    await sendRuntimeMessage({ type: 'OPEN_ACTION_TAB', itemId });
+  };
+
+  const handleOpenNextActionTab = async () => {
+    await sendRuntimeMessage({ type: 'OPEN_NEXT_ACTION_TAB' });
+  };
+
+  const handleAddCustomF2P = async (appOrSubId: string, title?: string) => {
+    const data = await sendRuntimeMessage<StateSnapshot>({
+      type: 'ADD_CUSTOM_F2P',
+      appOrSubId,
+      title,
+    });
+    setSnapshot(data);
+  };
+
+  const handleOpenUrl = (url: string) => {
+    void chrome.tabs.create({ url, active: true });
+  };
+
+  const visibleItems = useMemo(() => {
+    if (!snapshot) return [];
+    return filterAndSortFeed(snapshot.state.items, {
+      storeFilter,
+      statusFilter,
+      includeNotableFree: snapshot.settings.includeNotableFree,
+    });
+  }, [snapshot, storeFilter, statusFilter]);
+
+  const unclaimedCount = useMemo(() => {
+    if (!snapshot) return 0;
+    return filterAndSortFeed(snapshot.state.items, {
+      storeFilter: 'all',
+      statusFilter: 'unclaimed',
+      includeNotableFree: snapshot.settings.includeNotableFree,
+    }).length;
+  }, [snapshot]);
+
+  const needsActionCount = useMemo(() => {
+    if (!snapshot) return 0;
+    return snapshot.state.items.filter((i) => i.status === 'needs_action').length;
+  }, [snapshot]);
+
+  if (loading || !snapshot) {
+    return (
+      <div className="w-[420px] h-[580px] flex items-center justify-center bg-slate-950 text-slate-400 text-xs">
+        Loading free games...
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-[420px] h-[580px] flex flex-col bg-slate-950 text-slate-100 relative">
+      <header className="flex items-center justify-between px-3 py-2.5 border-b border-slate-800 bg-slate-900">
+        <div className="flex items-center gap-2">
+          <div className="w-6 h-6 rounded-md bg-gradient-to-br from-sky-400 to-violet-500 flex items-center justify-center text-[11px] font-black text-slate-950">
+            FG
+          </div>
+          <div>
+            <h1 className="text-sm font-bold leading-tight">Free Games Claimer</h1>
+            <p className="text-[10px] text-slate-400">
+              {unclaimedCount} unclaimed •{' '}
+              {snapshot.state.lastRefreshedAt
+                ? `Updated ${new Date(snapshot.state.lastRefreshedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                : 'Not synced yet'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={refreshing}
+            onClick={handleRefresh}
+            className="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-[11px] text-slate-200 cursor-pointer"
+          >
+            {refreshing ? 'Syncing...' : 'Refresh'}
+          </button>
+          <button
+            type="button"
+            onClick={() => void chrome.runtime.openOptionsPage()}
+            className="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 cursor-pointer"
+            title="Settings"
+          >
+            Settings
+          </button>
+        </div>
+      </header>
+
+      <StoreStrip
+        sessions={snapshot.sessions}
+        enabledStores={snapshot.settings.enabledStores}
+        activeStore={storeFilter}
+        onSelectStore={setStoreFilter}
+        onOpenLogin={handleOpenUrl}
+      />
+
+      <div className="px-3 py-2.5 border-b border-slate-800/80 flex gap-2 bg-slate-900/40">
+        <button
+          type="button"
+          disabled={snapshot.queue.isRunning || unclaimedCount + needsActionCount === 0}
+          onClick={handleClaimAll}
+          className="flex-1 py-2 px-3 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-bold text-xs transition cursor-pointer"
+        >
+          {snapshot.queue.isRunning && snapshot.queue.mode === 'giveaways'
+            ? 'Claiming Silent Queue...'
+            : `Claim All Giveaways (${unclaimedCount})`}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setF2pOpen(true)}
+          className="px-3 py-2 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/40 text-violet-200 font-semibold text-xs transition cursor-pointer"
+        >
+          F2P Vault
+        </button>
+      </div>
+
+      {needsActionCount > 0 && (
+        <div className="mx-3 mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 flex items-center justify-between gap-2">
+          <div className="text-[11px] text-amber-200">
+            <span className="font-semibold">{needsActionCount}</span> game(s) need login,
+            checkout, or manual verification.
+          </div>
+          <button
+            type="button"
+            onClick={handleOpenNextActionTab}
+            className="shrink-0 px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer"
+          >
+            Open Next Tab
+          </button>
+        </div>
+      )}
+
+      <div className="flex items-center gap-1 px-3 pt-2 pb-1">
+        {(
+          [
+            ['unclaimed', 'Unclaimed'],
+            ['needs_action', `Action (${needsActionCount})`],
+            ['claimed', 'Claimed'],
+            ['all', 'All'],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setStatusFilter(key)}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition cursor-pointer ${
+              statusFilter === key
+                ? 'bg-slate-800 text-sky-300'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <main className="flex-1 overflow-y-auto px-3 py-2 space-y-2">
+        {visibleItems.length === 0 ? (
+          <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 px-6">
+            <p className="text-xs font-medium text-slate-300">No games in this view</p>
+            <p className="mt-1 text-[11px]">
+              Click Refresh to check all storefronts or switch tabs above.
+            </p>
+          </div>
+        ) : (
+          visibleItems.map((item) => (
+            <GameCard
+              key={item.id}
+              item={item}
+              onClaimOne={handleClaimOne}
+              onOpenActionTab={handleOpenActionTab}
+              onMarkStatus={handleMarkStatus}
+              onOpenUrl={handleOpenUrl}
+            />
+          ))
+        )}
+      </main>
+
+      <F2PVaultDrawer
+        open={f2pOpen}
+        items={snapshot.state.f2pItems}
+        isRunning={snapshot.queue.isRunning}
+        onClose={() => setF2pOpen(false)}
+        onClaimAllF2P={handleClaimAllF2P}
+        onClaimOne={handleClaimOne}
+        onAddCustomSteamId={handleAddCustomF2P}
+      />
+    </div>
+  );
+}

@@ -1,4 +1,4 @@
-import type { ClaimStatus, FreeGameItem, PersistedState, QueueState, SessionStatus, UserSettings } from './types';
+import type { ClaimStatus, PersistedState, QueueState, SessionStatus, UserSettings } from './types';
 
 export type RuntimeMessage =
   | { type: 'GET_STATE' }

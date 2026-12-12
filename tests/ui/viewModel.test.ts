@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { filterAndSortFeed, formatTimeRemaining } from '../../src/popup/viewModel';
+import type { FreeGameItem } from '../../src/shared/types';
+
+function makeItem(overrides: Partial<FreeGameItem>): FreeGameItem {
+  return {
+    id: 'steam:1',
+    store: 'steam',
+    title: 'Game',
+    url: 'https://example.com',
+    claimUrl: 'https://example.com',
+    imageUrl: '',
+    kind: 'giveaway',
+    isDlc: false,
+    endsAt: '2026-12-20T00:00:00.000Z',
+    worth: '$9.99',
+    status: 'unclaimed',
+    ...overrides,
+  };
+}
+
+describe('popup viewModel', () => {
+  const now = new Date('2026-12-12T12:00:00.000Z');
+
+  it('excludes F2P items and respects includeNotableFree toggle', () => {
+    const items: FreeGameItem[] = [
+      makeItem({ id: 'epic:1', store: 'epic', kind: 'giveaway', title: 'Timed' }),
+      makeItem({ id: 'itch:2', store: 'itch', kind: 'notable_free', endsAt: null, title: 'Notable' }),
+      makeItem({ id: 'steam:f2p', store: 'steam', kind: 'f2p', endsAt: null, title: 'CS2' }),
+    ];
+
+    const withNotable = filterAndSortFeed(items, {
+      storeFilter: 'all',
+      statusFilter: 'all',
+      includeNotableFree: true,
+    });
+    expect(withNotable.map((i) => i.title)).toEqual(['Timed', 'Notable']);
+
+    const withoutNotable = filterAndSortFeed(items, {
+      storeFilter: 'all',
+      statusFilter: 'all',
+      includeNotableFree: false,
+    });
+    expect(withoutNotable.map((i) => i.title)).toEqual(['Timed']);
+  });
+
+  it('filters by store and status tab, sorting urgent giveaways first', () => {
+    const items: FreeGameItem[] = [
+      makeItem({ id: 'epic:later', store: 'epic', endsAt: '2026-12-22T00:00:00.000Z', status: 'unclaimed' }),
+      makeItem({ id: 'epic:soon', store: 'epic', endsAt: '2026-12-13T00:00:00.000Z', status: 'unclaimed' }),
+      makeItem({ id: 'epic:action', store: 'epic', endsAt: '2026-12-18T00:00:00.000Z', status: 'needs_action' }),
+      makeItem({ id: 'steam:claimed', store: 'steam', status: 'claimed' }),
+    ];
+
+    const epicUnclaimed = filterAndSortFeed(items, {
+      storeFilter: 'epic',
+      statusFilter: 'unclaimed',
+      includeNotableFree: true,
+    });
+    expect(epicUnclaimed.map((i) => i.id)).toEqual(['epic:soon', 'epic:later']);
+
+    const needsAction = filterAndSortFeed(items, {
+      storeFilter: 'all',
+      statusFilter: 'needs_action',
+      includeNotableFree: true,
+    });
+    expect(needsAction.map((i) => i.id)).toEqual(['epic:action']);
+  });
+
+  it('formats remaining time cleanly', () => {
+    expect(formatTimeRemaining(null, now)).toBe('Permanent');
+    expect(formatTimeRemaining('2026-12-12T10:00:00.000Z', now)).toBe('Expired');
+    expect(formatTimeRemaining('2026-12-12T17:30:00.000Z', now)).toBe('5h left');
+    expect(formatTimeRemaining('2026-12-14T16:00:00.000Z', now)).toBe('2d 4h left');
+  });
+});
