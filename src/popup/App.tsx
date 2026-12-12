@@ -143,56 +143,108 @@ export function App() {
 
   if (loading || !snapshot) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center bg-[#F6F8FC]">
-        <div className="w-[420px] h-[580px] flex items-center justify-center bg-white text-[#4E607D] text-xs font-medium">
-          Loading free games...
+      <div className="min-h-screen w-full flex items-center justify-center bg-[#F1F5FB]">
+        <div className="w-[420px] h-[580px] flex items-center justify-center bg-white text-[#334155] text-sm font-medium">
+          Loading LootLet...
         </div>
       </div>
     );
   }
 
+  const headlineText =
+    unclaimedCount > 0
+      ? `${unclaimedCount} Free Game${unclaimedCount === 1 ? '' : 's'} Ready`
+      : needsActionCount > 0
+        ? `${needsActionCount} Need Your Action`
+        : 'All Caught Up';
+
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-[#F6F8FC]">
-      <div className="w-[420px] h-[580px] flex flex-col bg-[#F6F8FC] text-[#0F1F3D] relative sm:border sm:border-[#DCE5F2] sm:rounded-xl sm:shadow-sm overflow-hidden">
-        <header className="flex items-center justify-between px-3 py-2.5 border-b border-[#DCE5F2] bg-white">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-[#1D4ED8] flex items-center justify-center relative shrink-0">
-              <span className="text-[11px] font-black text-white tracking-tight">LL</span>
-              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#F97316] ring-2 ring-white" />
+    <div className="min-h-screen w-full flex items-center justify-center bg-[#F1F5FB]">
+      <div className="w-[420px] h-[580px] flex flex-col bg-[#F1F5FB] text-[#09152B] relative sm:border sm:border-[#D5E0F0] sm:rounded-xl sm:shadow-sm overflow-hidden">
+        {/* Chunk 1: Top-Left F-Pattern Hero + Quiet Utility Actions */}
+        <header className="px-4 pt-4 pb-3 bg-white border-b border-[#D5E0F0] space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-[#1E40AF] flex items-center justify-center relative shrink-0">
+                <span className="text-xs font-black text-white">LL</span>
+                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#EA580C] ring-2 ring-white" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-lg font-bold leading-[1.3] tracking-tight text-[#09152B] truncate">
+                  {headlineText}
+                </h1>
+                <p className="text-xs leading-[1.4] text-[#334155]">
+                  LootLet ·{' '}
+                  {snapshot.state.lastRefreshedAt
+                    ? `Synced ${new Date(snapshot.state.lastRefreshedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                    : 'Not synced'}
+                </p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-[15px] font-bold tracking-tight leading-tight text-[#0F1F3D]">
-                LootLet
-              </h1>
-              <p className="text-[11px] text-[#4E607D]">
-                {unclaimedCount} ready /{' '}
-                {snapshot.state.lastRefreshedAt
-                  ? `Synced ${new Date(snapshot.state.lastRefreshedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                  : 'Not synced yet'}
-              </p>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={refreshing}
+                onClick={handleRefresh}
+                className="px-2 py-1 rounded-md text-xs font-semibold text-[#1E40AF] hover:bg-[#EFF6FF] disabled:opacity-50 cursor-pointer"
+              >
+                {refreshing ? 'Syncing' : 'Refresh'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void chrome.runtime.openOptionsPage()}
+                className="px-2 py-1 rounded-md text-xs font-medium text-[#334155] hover:text-[#09152B] hover:bg-[#F1F5FB] cursor-pointer"
+              >
+                Settings
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
+            {unclaimedCount === 0 && needsActionCount > 0 && !snapshot.queue.isRunning ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleOpenNextActionTab}
+                  className="flex-1 py-2 px-4 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm leading-[1.3] transition cursor-pointer"
+                >
+                  Open Next ({needsActionCount})
+                </button>
+                {needsActionCount > 1 && (
+                  <button
+                    type="button"
+                    onClick={handleOpenBatchTabs}
+                    className="px-3 py-2 rounded-lg bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FDBA74] text-[#C2410C] font-semibold text-xs leading-[1.3] transition cursor-pointer"
+                  >
+                    Open 5
+                  </button>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={snapshot.queue.isRunning || unclaimedCount + needsActionCount === 0}
+                onClick={handleClaimAll}
+                className="flex-1 py-2 px-4 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white font-bold text-sm leading-[1.3] transition cursor-pointer"
+              >
+                {snapshot.queue.isRunning && snapshot.queue.mode === 'giveaways'
+                  ? 'Claiming...'
+                  : `Claim All (${unclaimedCount})`}
+              </button>
+            )}
+
             <button
               type="button"
-              disabled={refreshing}
-              onClick={handleRefresh}
-              className="px-2.5 py-1 rounded-lg bg-[#EEF3FB] hover:bg-[#DCE5F2] disabled:opacity-50 text-[11px] font-semibold text-[#1D4ED8] cursor-pointer"
+              onClick={() => setF2pOpen(true)}
+              className="px-3 py-2 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#1E40AF] font-bold text-xs leading-[1.3] transition cursor-pointer"
             >
-              {refreshing ? 'Syncing...' : 'Refresh'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void chrome.runtime.openOptionsPage()}
-              className="px-2.5 py-1 rounded-lg bg-white border border-[#DCE5F2] hover:border-[#1D4ED8] text-[11px] font-medium text-[#0F1F3D] cursor-pointer"
-              title="Settings"
-            >
-              Settings
+              F2P Vault
             </button>
           </div>
         </header>
 
+        {/* Chunk 2: Store Status & Filter Strip */}
         <StoreStrip
           sessions={snapshot.sessions}
           enabledStores={snapshot.settings.enabledStores}
@@ -201,83 +253,26 @@ export function App() {
           onOpenLogin={handleOpenUrl}
         />
 
-        <div className="px-3 py-2.5 border-b border-[#DCE5F2] flex gap-2 bg-white">
-          {unclaimedCount === 0 && needsActionCount > 0 && !snapshot.queue.isRunning ? (
-            <button
-              type="button"
-              onClick={handleOpenNextActionTab}
-              className="flex-1 py-2 px-3 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-xs transition cursor-pointer"
-            >
-              Open Next Pending ({needsActionCount})
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={snapshot.queue.isRunning || unclaimedCount + needsActionCount === 0}
-              onClick={handleClaimAll}
-              className="flex-1 py-2 px-3 rounded-lg bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 text-white font-bold text-xs transition cursor-pointer"
-            >
-              {snapshot.queue.isRunning && snapshot.queue.mode === 'giveaways'
-                ? 'Claiming Silent Queue...'
-                : `Claim All Giveaways (${unclaimedCount})`}
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setF2pOpen(true)}
-            className="px-3 py-2 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#1D4ED8] font-bold text-xs transition cursor-pointer"
-          >
-            F2P Vault
-          </button>
-        </div>
-
         {snapshot.state.discoveryErrors.length > 0 && (
-          <div className="mx-3 mt-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1.5 flex items-center justify-between gap-2">
-            <div className="text-[11px] text-[#B91C1C] truncate" title={snapshot.state.discoveryErrors.join(' | ')}>
-              Feed warning: {snapshot.state.discoveryErrors[0]}
+          <div className="mx-4 mt-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 flex items-center justify-between gap-2">
+            <div className="text-xs text-[#B91C1C] truncate" title={snapshot.state.discoveryErrors.join(' | ')}>
+              {snapshot.state.discoveryErrors[0]}
             </div>
             <button
               type="button"
               onClick={handleDismissErrors}
-              className="shrink-0 text-[11px] font-semibold text-[#B91C1C] hover:underline cursor-pointer"
+              className="shrink-0 text-xs font-semibold text-[#B91C1C] hover:underline cursor-pointer"
             >
               Dismiss
             </button>
           </div>
         )}
 
-        {needsActionCount > 0 && (
-          <div className="mx-3 mt-2 rounded-lg border border-[#FED7AA] bg-[#FFF7ED] px-2.5 py-2 flex items-center justify-between gap-2">
-            <div className="text-[11px] text-[#9A3412]">
-              <span className="font-bold">{needsActionCount}</span> game(s) need sign-in,
-              checkout, or verification.
-            </div>
-            <div className="shrink-0 flex items-center gap-1.5">
-              {needsActionCount > 1 && (
-                <button
-                  type="button"
-                  onClick={handleOpenBatchTabs}
-                  className="px-2 py-1 rounded-md bg-white border border-[#FDBA74] hover:bg-[#FFEDD5] text-[#C2410C] text-[11px] font-semibold cursor-pointer"
-                >
-                  Open 5
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={handleOpenNextActionTab}
-                className="px-2.5 py-1 rounded-md bg-[#F97316] hover:bg-[#EA580C] text-white text-[11px] font-bold cursor-pointer"
-              >
-                Open Next
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="flex items-center gap-1 px-3 pt-2 pb-1 bg-[#F6F8FC]">
+        {/* Chunk 3: Status Tabs */}
+        <nav className="flex items-center gap-2 px-4 pt-3 pb-2 bg-[#F1F5FB]">
           {(
             [
-              ['unclaimed', 'Unclaimed'],
+              ['unclaimed', `Ready (${unclaimedCount})`],
               ['needs_action', `Action (${needsActionCount})`],
               ['claimed', 'Claimed'],
               ['all', 'All'],
@@ -287,23 +282,26 @@ export function App() {
               key={key}
               type="button"
               onClick={() => setStatusFilter(key)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold leading-[1.4] transition cursor-pointer ${
                 statusFilter === key
-                  ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
-                  : 'text-[#4E607D] hover:text-[#0F1F3D]'
+                  ? 'bg-white text-[#1E40AF] border border-[#D5E0F0]'
+                  : 'text-[#334155] hover:text-[#09152B]'
               }`}
             >
               {label}
             </button>
           ))}
-        </div>
+        </nav>
 
-        <main className="flex-1 overflow-y-auto px-3 py-2 space-y-2 bg-[#F6F8FC]">
+        {/* Chunk 4: Clean Scannable Game Feed */}
+        <main className="flex-1 overflow-y-auto px-4 pb-4 space-y-2 bg-[#F1F5FB]">
           {visibleItems.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center text-[#4E607D] px-6">
-              <p className="text-xs font-semibold text-[#0F1F3D]">No games in this view</p>
-              <p className="mt-1 text-[11px]">
-                Click Refresh to check all storefronts or switch tabs above.
+            <div className="h-full flex flex-col items-center justify-center text-center text-[#334155] px-6">
+              <p className="text-sm font-semibold text-[#09152B]">No games in this tab</p>
+              <p className="mt-1 text-xs leading-[1.5]">
+                {needsActionCount > 0 && statusFilter === 'unclaimed'
+                  ? 'Switch to Action to finish pending sign-ins or checkouts.'
+                  : 'Click Refresh to check all storefronts.'}
               </p>
             </div>
           ) : (

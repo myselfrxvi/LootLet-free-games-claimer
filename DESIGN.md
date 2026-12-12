@@ -1,52 +1,33 @@
 # LootLet Design System (`DESIGN.md`)
 
-**Visual Direction:** Crisp Daylight Utility — pure white surfaces, deep navy ink, structured cobalt blue navigation, and flat solid orange for claiming actions.
+**Visual Direction:** Crisp Daylight Utility — White, Cobalt Blue, and Solid Orange, structured around [designwithjack.dev](https://designwithjack.dev/#r19) 20 Universal Design Rules.
 
 ---
 
-## 1. Color Tokens
+## 1. Applied Design Rules (`designwithjack.dev`)
+- **Rule 19 (F-pattern, top-left):** Primary headline metric (`N Ready` / `N Action`) and main solid-orange CTA sit in the top-left 160px attention zone; secondary controls stay quiet and right-aligned.
+- **Rules 1–3 (Cognitive Load):** Max 4 visual chunks per view; glanceable in under 3 seconds.
+- **Rules 4–5 (Whitespace & 5% Safe-Zone):** Generous breathing room with consistent `16px` (`p-4`) outer safe margins.
+- **Rules 6–9 (Typography):** Locked to 4 modular sizes (`18px`, `14px`, `12px`, `11px`) with `1.4–1.5` line-height.
+- **Rules 11–14 (Color & Contrast):** 60% `#FFFFFF` surface, 30% `#F1F5FB` / `#1E40AF` blue structure, 10% `#EA580C` solid orange CTA. AAA text contrast (`#09152B` on `#FFFFFF` > 16:1; `#334155` > 9:1). Never hue-only meaning (status dots paired with `✓` / `!` glyphs and explicit labels).
+- **Rules 15–17 (8pt Grid & Proximity):** All spacing/padding snapped to `4px / 8px / 16px / 24px`. Related controls sit `8px` apart; distinct sections separate by `16px`.
+- **Rules 18 & 20 (Data-ink >= 80%, One Mode):** Pure light mode only; remove decorative chrome and redundant banners.
+
+---
+
+## 2. Color Tokens
 
 | Token | Hex | Role |
 |---|---|---|
-| `--ll-bg` | `#F6F8FC` | Outer page & tab canvas |
-| `--ll-surface` | `#FFFFFF` | Cards, header, drawers, inputs, and in-page guided banner |
-| `--ll-surface-subtle` | `#EEF3FB` | Secondary pill backgrounds, key code wells, inactive badges |
-| `--ll-border` | `#DCE5F2` | 1px structural hairline borders & dividers |
-| `--ll-ink` | `#0F1F3D` | Primary headings, game titles, and body copy |
-| `--ll-ink-muted` | `#4E607D` | Store metadata, timestamps, secondary helper copy |
-| `--ll-blue` | `#1D4ED8` | Cobalt blue — active navigation, F2P Vault structural accents, links, focus rings |
-| `--ll-blue-hover` | `#1E40AF` | Hover state for blue controls |
-| `--ll-blue-soft` | `#EFF6FF` | Soft blue tint for active filter tabs and informational containers |
-| `--ll-orange` | `#F97316` | **Solid orange** — primary claiming CTAs (`Claim All`, `Claim`, `Open Next`, `Redeem`) & toolbar badge |
-| `--ll-orange-hover` | `#EA580C` | Hover state for solid orange CTAs |
-| `--ll-orange-soft` | `#FFF7ED` | Soft warm tint for `Needs Action` alerts |
-| `--ll-green` | `#15803D` | `Claimed` / `Owned` text and connected session indicators |
-| `--ll-green-soft` | `#ECFDF5` | Soft mint tint for claimed badges |
-| `--ll-red` | `#B91C1C` | `Failed` / feed error alerts on `#FEF2F2` |
-
-**Rules:**
-- Solid flat fills only for buttons and badges — no decorative multi-stop gradients.
-- Reserve solid orange (`#F97316` / `#EA580C`) strictly for primary claiming & redemption actions and active user-action prompts.
-- Keep blue (`#1D4ED8`) for structural filtering, navigation, and F2P Vault identity.
-
----
-
-## 2. Typography
-
-- **Font Family:** `Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
-- **Monospace (Redemption Keys / IDs):** `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`
-- **Hierarchy:**
-  - Popup Header Title: `15px` bold (`-0.01em` tracking)
-  - Options Page Title: `20px` bold
-  - Card Title: `13px` semibold (`#0F1F3D`)
-  - Metadata / Expiry / Store: `11px` medium (`#4E607D`)
-  - Badges / Pills: `10px` semibold (sentence case / title case, no forced all-caps)
-
----
-
-## 3. Layout & Surface Geometry
-
-- **Popup (`420px × 580px`):** Full-bleed inside the browser popup; centered framed card (`border: 1px solid #DCE5F2`, `rounded-xl`, crisp subtle elevation) when opened in a full browser tab.
-- **Border Radii:** `12px` for cards/containers, `8px` for primary buttons and inputs, `9999px` for storefront filter pills and status dots.
-- **Spacing:** `12px` outer horizontal padding, `8px` vertical card gap, `10px` internal card padding.
-- **In-Page Guided Banner:** Pure `#FFFFFF` surface, `2px solid #1D4ED8` border, `10px` radius, subtle shadow (`0 10px 28px rgba(15, 31, 61, 0.18)`), high contrast on both light and dark storefront pages.
+| `--ll-bg` | `#F1F5FB` | Canvas & secondary containers (30% structure) |
+| `--ll-surface` | `#FFFFFF` | Primary cards, header, drawers (60% dominant) |
+| `--ll-border` | `#D5E0F0` | 1px structural hairline borders |
+| `--ll-ink` | `#09152B` | Primary headings & titles (AAA 17:1 on white) |
+| `--ll-ink-muted` | `#334155` | Metadata & timestamps (AAA 9.7:1 on white) |
+| `--ll-blue` | `#1E40AF` | Cobalt blue — active navigation, links, F2P Vault |
+| `--ll-blue-soft` | `#EFF6FF` | Soft blue tint for selected tabs & info pills |
+| `--ll-orange` | `#EA580C` | **Solid orange** (10% accent) — primary claim CTAs |
+| `--ll-orange-hover` | `#C2410C` | Hover state for solid orange CTAs |
+| `--ll-orange-soft` | `#FFF7ED` | Soft tint for `Action` status pills |
+| `--ll-green` | `#15803D` | `Claimed` / `Owned` text |
+| `--ll-green-soft` | `#ECFDF5` | Soft mint pill for claimed items |

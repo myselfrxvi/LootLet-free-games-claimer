@@ -12,14 +12,14 @@ interface GameCardProps {
 }
 
 const STATUS_STYLES: Record<ClaimStatus, { label: string; cls: string }> = {
-  unclaimed: { label: 'Unclaimed', cls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' },
-  queued: { label: 'Queued', cls: 'bg-[#EEF3FB] text-[#4E607D] border-[#DCE5F2]' },
-  claiming: { label: 'Claiming...', cls: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]' },
-  claimed: { label: 'Claimed', cls: 'bg-[#ECFDF5] text-[#15803D] border-[#BBF7D0]' },
-  already_owned: { label: 'Owned', cls: 'bg-[#ECFDF5] text-[#15803D] border-[#BBF7D0]' },
-  needs_action: { label: 'Needs Action', cls: 'bg-[#FFF7ED] text-[#C2410C] border-[#FDBA74]' },
-  failed: { label: 'Failed', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]' },
-  skipped: { label: 'Skipped', cls: 'bg-[#EEF3FB] text-[#4E607D] border-[#DCE5F2]' },
+  unclaimed: { label: 'Ready', cls: 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]' },
+  queued: { label: 'Queued', cls: 'bg-[#F1F5FB] text-[#334155] border-[#D5E0F0]' },
+  claiming: { label: 'Claiming', cls: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]' },
+  claimed: { label: '✓ Claimed', cls: 'bg-[#ECFDF5] text-[#15803D] border-[#BBF7D0]' },
+  already_owned: { label: '✓ Owned', cls: 'bg-[#ECFDF5] text-[#15803D] border-[#BBF7D0]' },
+  needs_action: { label: '! Action', cls: 'bg-[#FFF7ED] text-[#C2410C] border-[#FDBA74]' },
+  failed: { label: '× Failed', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]' },
+  skipped: { label: 'Skipped', cls: 'bg-[#F1F5FB] text-[#334155] border-[#D5E0F0]' },
 };
 
 const DIRECT_STORES = new Set(['steam', 'gog', 'prime']);
@@ -47,8 +47,8 @@ export function GameCard({
   };
 
   return (
-    <div className="rounded-xl border border-[#DCE5F2] bg-white p-2.5 flex gap-2.5 hover:border-[#93C5FD] transition">
-      <div className="w-20 h-14 rounded-lg overflow-hidden bg-[#EEF3FB] border border-[#DCE5F2] shrink-0 flex items-center justify-center">
+    <article className="rounded-xl border border-[#D5E0F0] bg-white p-3 flex gap-3 hover:border-[#1E40AF] transition">
+      <div className="w-20 h-14 rounded-lg overflow-hidden bg-[#F1F5FB] border border-[#D5E0F0] shrink-0 flex items-center justify-center">
         {item.imageUrl && !imgError ? (
           <img
             src={item.imageUrl}
@@ -58,7 +58,7 @@ export function GameCard({
             onError={() => setImgError(true)}
           />
         ) : (
-          <span className="text-[10px] font-bold uppercase text-[#1D4ED8]">{item.store}</span>
+          <span className="text-[11px] font-bold uppercase text-[#1E40AF]">{item.store}</span>
         )}
       </div>
 
@@ -67,46 +67,46 @@ export function GameCard({
           <button
             type="button"
             onClick={() => onOpenUrl(item.url)}
-            className="text-left text-[13px] font-semibold text-[#0F1F3D] hover:text-[#1D4ED8] truncate cursor-pointer"
+            className="text-left text-sm font-semibold leading-[1.4] text-[#09152B] hover:text-[#1E40AF] truncate cursor-pointer"
             title={item.title}
           >
             {item.title}
           </button>
-          <span className={`shrink-0 px-1.5 py-0.5 text-[10px] font-semibold rounded-md border ${badge.cls}`}>
+          <span
+            className={`shrink-0 px-2 py-0.5 text-[11px] font-semibold leading-[1.3] rounded-md border ${badge.cls}`}
+          >
             {badge.label}
           </span>
         </div>
 
-        <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#4E607D]">
-          <span className="font-semibold text-[#1D4ED8]">{STORE_LABELS[item.store]}</span>
+        <div className="mt-1 flex items-center gap-2 text-xs leading-[1.45] text-[#334155]">
+          <span className="font-semibold text-[#1E40AF]">{STORE_LABELS[item.store]}</span>
           {item.isDlc && (
-            <span className="px-1.5 py-0.2 rounded bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-[10px] font-medium">
+            <span className="px-1.5 py-0.2 rounded bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] text-[11px] font-medium">
               DLC
             </span>
           )}
-          <span aria-hidden="true">/</span>
           <span>{item.worth}</span>
-          <span aria-hidden="true">/</span>
           <span>{formatTimeRemaining(item.endsAt)}</span>
         </div>
 
         {item.actionReason &&
           ((item.status !== 'claimed' && item.status !== 'already_owned') ||
             item.redeemStatus === 'pending_manual') && (
-            <p className="mt-1 text-[11px] font-medium text-[#C2410C] truncate" title={item.actionReason}>
+            <p className="mt-1 text-[11px] font-medium leading-[1.4] text-[#C2410C] truncate" title={item.actionReason}>
               {item.actionReason}
             </p>
           )}
 
         {item.redeemCode && (
-          <div className="mt-1.5 flex items-center gap-1.5 bg-[#EEF3FB] border border-[#DCE5F2] rounded-lg px-2 py-1">
-            <code className="text-[10px] text-[#0F1F3D] font-mono font-semibold truncate flex-1">
+          <div className="mt-2 flex items-center gap-2 bg-[#F1F5FB] border border-[#D5E0F0] rounded-lg px-2 py-1">
+            <code className="text-[11px] text-[#09152B] font-mono font-semibold truncate flex-1">
               {item.redeemCode}
             </code>
             <button
               type="button"
               onClick={handleCopyCode}
-              className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-white border border-[#DCE5F2] hover:border-[#1D4ED8] text-[#1D4ED8] cursor-pointer"
+              className="text-[11px] font-semibold px-2 py-0.5 rounded bg-white border border-[#D5E0F0] hover:border-[#1E40AF] text-[#1E40AF] cursor-pointer"
             >
               {copied ? 'Copied' : 'Copy'}
             </button>
@@ -114,7 +114,7 @@ export function GameCard({
               <button
                 type="button"
                 onClick={() => onOpenUrl(item.redeemUrl!)}
-                className="text-[10px] px-2 py-0.5 rounded bg-[#F97316] hover:bg-[#EA580C] text-white font-semibold cursor-pointer"
+                className="text-[11px] px-2 py-0.5 rounded bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold cursor-pointer"
               >
                 Redeem
               </button>
@@ -122,33 +122,33 @@ export function GameCard({
           </div>
         )}
 
-        <div className="mt-2 flex items-center flex-wrap gap-1.5">
+        <div className="mt-2 flex items-center gap-3">
           {item.status === 'needs_action' ? (
             <>
+              <button
+                type="button"
+                onClick={() => onOpenActionTab(item.id)}
+                className="px-3 py-1 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
+              >
+                Open Tab
+              </button>
               {supportsRetry && (
                 <button
                   type="button"
                   disabled={queueRunning}
                   onClick={() => onClaimOne(item.id)}
-                  className="px-2.5 py-1 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 text-white text-[11px] font-semibold cursor-pointer"
+                  className="text-xs font-semibold text-[#1E40AF] hover:underline disabled:opacity-50 cursor-pointer"
                 >
                   Retry
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => onOpenActionTab(item.id)}
-                className="px-2.5 py-1 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white text-[11px] font-semibold cursor-pointer"
-              >
-                Open Action Tab
-              </button>
             </>
           ) : canClaim ? (
             <button
               type="button"
               disabled={queueRunning}
               onClick={() => onClaimOne(item.id)}
-              className="px-2.5 py-1 rounded-lg bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 text-white text-[11px] font-semibold cursor-pointer"
+              className="px-3 py-1 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
             >
               Claim
             </button>
@@ -159,7 +159,7 @@ export function GameCard({
               <button
                 type="button"
                 onClick={() => onMarkStatus(item.id, 'claimed')}
-                className="px-2 py-1 rounded-lg bg-[#EEF3FB] hover:bg-[#DCE5F2] text-[#0F1F3D] text-[10px] font-medium cursor-pointer"
+                className="text-xs font-medium text-[#334155] hover:text-[#1E40AF] cursor-pointer"
               >
                 Mark Claimed
               </button>
@@ -167,7 +167,7 @@ export function GameCard({
                 <button
                   type="button"
                   onClick={() => onMarkStatus(item.id, 'skipped')}
-                  className="px-2 py-1 rounded-lg bg-white border border-[#DCE5F2] hover:bg-[#EEF3FB] text-[#4E607D] text-[10px] font-medium cursor-pointer"
+                  className="text-xs font-medium text-[#334155] hover:text-[#09152B] cursor-pointer"
                 >
                   Skip
                 </button>
@@ -176,6 +176,6 @@ export function GameCard({
           )}
         </div>
       </div>
-    </div>
+    </article>
   );
 }

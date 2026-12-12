@@ -2,20 +2,20 @@
 
 :root {
   color-scheme: light;
-  --ll-bg: #F6F8FC;
+  --ll-bg: #F1F5FB;
   --ll-surface: #FFFFFF;
-  --ll-surface-subtle: #EEF3FB;
-  --ll-border: #DCE5F2;
-  --ll-ink: #0F1F3D;
-  --ll-ink-muted: #4E607D;
-  --ll-blue: #1D4ED8;
-  --ll-orange: #F97316;
+  --ll-surface-subtle: #EFF6FF;
+  --ll-border: #D5E0F0;
+  --ll-ink: #09152B;
+  --ll-ink-muted: #334155;
+  --ll-blue: #1E40AF;
+  --ll-orange: #EA580C;
 }
 
 body {
   margin: 0;
-  background-color: #F6F8FC;
-  color: #0F1F3D;
+  background-color: #F1F5FB;
+  color: #09152B;
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
