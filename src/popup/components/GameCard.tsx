@@ -67,7 +67,7 @@ export function GameCard({
           <button
             type="button"
             onClick={() => onOpenUrl(item.url)}
-            className="text-left text-sm font-semibold leading-[1.4] text-[#09152B] hover:text-[#1E40AF] truncate cursor-pointer"
+            className="font-display text-left text-sm font-bold leading-[1.35] text-[#09152B] hover:text-[#1E40AF] truncate cursor-pointer"
             title={item.title}
           >
             {item.title}
@@ -79,11 +79,21 @@ export function GameCard({
           </span>
         </div>
 
-        <div className="mt-1 flex items-center gap-2 text-xs leading-[1.45] text-[#334155]">
+        <div className="mt-1 flex items-center flex-wrap gap-2 text-xs leading-[1.45] text-[#334155]">
           <span className="font-semibold text-[#1E40AF]">{STORE_LABELS[item.store]}</span>
           {item.isDlc && (
             <span className="px-1.5 py-0.2 rounded bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] text-[11px] font-medium">
               DLC
+            </span>
+          )}
+          {item.platform === 'mobile' && (
+            <span className="px-1.5 py-0.2 rounded bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA] text-[11px] font-medium">
+              Mobile
+            </span>
+          )}
+          {typeof item.reviewPercent === 'number' && (
+            <span className="text-[11px] font-semibold text-[#15803D]">
+              {item.reviewPercent}% ★
             </span>
           )}
           <span>{item.worth}</span>
@@ -164,9 +174,9 @@ export function GameCard({
               <button
                 type="button"
                 onClick={() => onMarkStatus(item.id, 'claimed')}
-                className="text-xs font-medium text-[#334155] hover:text-[#1E40AF] cursor-pointer"
+                className="text-xs font-medium text-[#334155] hover:text-[#15803D] cursor-pointer"
               >
-                Mark Claimed
+                ✓ Done
               </button>
               {item.status !== 'skipped' && (
                 <button

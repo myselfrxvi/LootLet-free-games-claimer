@@ -8,7 +8,7 @@
 - **Rule 19 (F-pattern, top-left):** Primary headline metric (`N Ready` / `N Action`) and main solid-orange CTA sit in the top-left 160px attention zone; secondary controls stay quiet and right-aligned.
 - **Rules 1–3 (Cognitive Load):** Max 4 visual chunks per view; glanceable in under 3 seconds.
 - **Rules 4–5 (Whitespace & 5% Safe-Zone):** Generous breathing room with consistent `16px` (`p-4`) outer safe margins.
-- **Rules 6–9 (Typography):** Locked to 4 modular sizes (`18px`, `14px`, `12px`, `11px`) with `1.4–1.5` line-height.
+- **Rules 6–9 (Typography):** Distinctive pairing — **Bricolage Grotesque** (headings, display numbers, brand mark) paired with **Instrument Sans** (body copy, metadata, controls). Locked to 4 modular sizes (`18px`, `14px`, `12px`, `11px`) with `1.4–1.5` line-height.
 - **Rules 11–14 (Color & Contrast):** 60% `#FFFFFF` surface, 30% `#F1F5FB` / `#1E40AF` blue structure, 10% `#EA580C` solid orange CTA. AAA text contrast (`#09152B` on `#FFFFFF` > 16:1; `#334155` > 9:1). Never hue-only meaning (status dots paired with `✓` / `!` glyphs and explicit labels).
 - **Rules 15–17 (8pt Grid & Proximity):** All spacing/padding snapped to `4px / 8px / 16px / 24px`. Related controls sit `8px` apart; distinct sections separate by `16px`.
 - **Rules 18 & 20 (Data-ink >= 80%, One Mode):** Pure light mode only; remove decorative chrome and redundant banners.

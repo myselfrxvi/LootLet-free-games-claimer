@@ -60,7 +60,7 @@ export function OptionsApp() {
               <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#F97316] ring-2 ring-[#F6F8FC]" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight">LootLet — Settings</h1>
+              <h1 className="font-display text-xl font-extrabold tracking-tight">LootLet — Settings</h1>
               <p className="text-xs text-[#4E607D] mt-0.5">
                 Configure storefronts, background polling, notifications, and claim history.
               </p>
@@ -74,7 +74,7 @@ export function OptionsApp() {
         </header>
 
         <section className="rounded-xl border border-[#DCE5F2] bg-white p-4 space-y-3">
-          <h2 className="text-sm font-bold text-[#0F1F3D]">Enabled Storefronts</h2>
+          <h2 className="font-display text-sm font-bold text-[#0F1F3D]">Enabled Storefronts</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {ALL_STORES.map((store) => {
               const checked = settings.enabledStores.includes(store);
@@ -101,7 +101,7 @@ export function OptionsApp() {
         </section>
 
         <section className="rounded-xl border border-[#DCE5F2] bg-white p-4 space-y-4">
-          <h2 className="text-sm font-bold text-[#0F1F3D]">Discovery & Notifications</h2>
+          <h2 className="font-display text-sm font-bold text-[#0F1F3D]">Discovery & Notifications</h2>
 
           <div className="flex items-center justify-between gap-4">
             <div>

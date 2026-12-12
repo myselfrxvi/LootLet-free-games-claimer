@@ -23,8 +23,13 @@ export function F2PVaultDrawer({
   const [customId, setCustomId] = useState('');
   const [customTitle, setCustomTitle] = useState('');
   const [idError, setIdError] = useState('');
+  const [query, setQuery] = useState('');
 
   if (!open) return null;
+
+  const filteredItems = query.trim()
+    ? items.filter((i) => i.title.toLowerCase().includes(query.trim().toLowerCase()))
+    : items;
 
   const unclaimedCount = items.filter(
     (i) => i.status === 'unclaimed' || i.status === 'failed' || i.status === 'needs_action',
@@ -52,7 +57,7 @@ export function F2PVaultDrawer({
     <div className="fixed inset-0 z-50 bg-[#F1F5FB] flex flex-col">
       <div className="flex items-center justify-between px-4 py-3 border-b border-[#D5E0F0] bg-white">
         <div>
-          <h2 className="text-sm font-bold leading-[1.4] text-[#1E40AF]">F2P Vault</h2>
+          <h2 className="font-display text-sm font-bold leading-[1.4] text-[#1E40AF]">F2P Vault</h2>
           <p className="text-xs leading-[1.4] text-[#334155]">
             Free-to-play titles (excluded from alerts)
           </p>
@@ -103,10 +108,17 @@ export function F2PVaultDrawer({
           </button>
         </form>
         {idError && <p className="text-xs text-[#B91C1C] font-medium">{idError}</p>}
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search F2P Vault..."
+          className="w-full rounded-lg bg-[#F1F5FB] border border-[#D5E0F0] px-3 py-1.5 text-xs text-[#09152B] placeholder:text-[#334155] focus:outline-none focus:border-[#1E40AF]"
+        />
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-2">
-        {items.map((item) => {
+        {filteredItems.map((item) => {
           const done = item.status === 'claimed' || item.status === 'already_owned';
           const skipped = item.status === 'skipped';
           return (

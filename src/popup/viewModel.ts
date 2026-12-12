@@ -6,6 +6,7 @@ export interface FeedFilterOptions {
   storeFilter: StoreId | 'all';
   statusFilter: StatusFilter;
   includeNotableFree: boolean;
+  searchQuery?: string;
   now?: Date;
 }
 
@@ -25,11 +26,13 @@ export function filterAndSortFeed(
   options: FeedFilterOptions,
 ): FreeGameItem[] {
   const nowMs = (options.now ?? new Date()).getTime();
+  const query = options.searchQuery?.trim().toLowerCase() ?? '';
 
   const filtered = items.filter((item) => {
     if (item.kind === 'f2p') return false;
     if (item.kind === 'notable_free' && !options.includeNotableFree) return false;
     if (options.storeFilter !== 'all' && item.store !== options.storeFilter) return false;
+    if (query && !item.title.toLowerCase().includes(query)) return false;
 
     if (options.statusFilter === 'upcoming') {
       return item.kind === 'upcoming';

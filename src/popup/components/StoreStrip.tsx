@@ -23,7 +23,7 @@ export function StoreStrip({
       <button
         type="button"
         onClick={() => onSelectStore('all')}
-        className={`px-2 py-1 rounded-md text-[11px] font-semibold leading-[1.4] transition cursor-pointer ${
+        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold leading-[1.4] transition cursor-pointer ${
           activeStore === 'all'
             ? 'bg-[#1E40AF] text-white'
             : 'bg-white text-[#334155] border border-[#D5E0F0] hover:border-[#1E40AF] hover:text-[#1E40AF]'
@@ -37,7 +37,7 @@ export function StoreStrip({
         return (
           <div
             key={session.store}
-            className={`inline-flex items-center rounded-md text-[11px] font-medium leading-[1.4] transition ${
+            className={`inline-flex items-center rounded-lg text-[11px] font-medium leading-[1.4] transition ${
               selected
                 ? 'bg-[#1E40AF] text-white font-semibold'
                 : 'bg-white text-[#09152B] border border-[#D5E0F0] hover:border-[#1E40AF]'
@@ -45,7 +45,7 @@ export function StoreStrip({
           >
             {session.loggedIn ? (
               <span
-                title={`${STORE_LABELS[session.store]}: Connected`}
+                title={`${STORE_LABELS[session.store]}: Signed in`}
                 className={`pl-2 text-[11px] font-bold ${
                   selected ? 'text-emerald-200' : 'text-[#15803D]'
                 }`}
@@ -56,11 +56,11 @@ export function StoreStrip({
               <button
                 type="button"
                 onClick={() => onOpenLogin(session.loginUrl)}
-                title={`Sign in to ${STORE_LABELS[session.store]}`}
+                title={`Click to sign in to ${STORE_LABELS[session.store]}`}
                 aria-label={`Sign in to ${STORE_LABELS[session.store]}`}
                 className="pl-2 pr-1 py-1 text-[11px] font-bold text-[#EA580C] hover:underline cursor-pointer"
               >
-                !
+                Sign in
               </button>
             )}
             <button

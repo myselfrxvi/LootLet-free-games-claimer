@@ -13,6 +13,7 @@ export function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [storeFilter, setStoreFilter] = useState<StoreId | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('unclaimed');
+  const [searchQuery, setSearchQuery] = useState('');
   const [f2pOpen, setF2pOpen] = useState(false);
   const [runNotice, setRunNotice] = useState('');
 
@@ -144,8 +145,9 @@ export function App() {
       storeFilter,
       statusFilter,
       includeNotableFree: snapshot.settings.includeNotableFree,
+      searchQuery,
     });
-  }, [snapshot, storeFilter, statusFilter]);
+  }, [snapshot, storeFilter, statusFilter, searchQuery]);
 
   const unclaimedCount = useMemo(() => {
     if (!snapshot) return 0;
@@ -201,11 +203,11 @@ export function App() {
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-8 h-8 rounded-lg bg-[#1E40AF] flex items-center justify-center relative shrink-0">
-                <span className="text-xs font-black text-white">LL</span>
+                <span className="font-display text-xs font-extrabold text-white">LL</span>
                 <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#EA580C] ring-2 ring-white" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-lg font-bold leading-[1.3] tracking-tight text-[#09152B] truncate">
+                <h1 className="font-display text-lg font-extrabold leading-[1.25] tracking-tight text-[#09152B] truncate">
                   {headlineText}
                 </h1>
                 <p className="text-xs leading-[1.4] text-[#334155]">
@@ -354,16 +356,47 @@ export function App() {
           </div>
         )}
 
+        <div className="px-4 pb-2 bg-[#F1F5FB]">
+          <div className="relative">
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search games..."
+              className="w-full rounded-lg bg-white border border-[#D5E0F0] px-3 py-1.5 text-xs text-[#09152B] placeholder:text-[#334155] focus:outline-none focus:border-[#1E40AF]"
+            />
+          </div>
+        </div>
+
         {/* Chunk 4: Clean Scannable Game Feed */}
         <main className="flex-1 overflow-y-auto px-4 pb-4 space-y-2 bg-[#F1F5FB]">
           {visibleItems.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center text-[#334155] px-6">
-              <p className="text-sm font-semibold text-[#09152B]">No games in this tab</p>
-              <p className="mt-1 text-xs leading-[1.5]">
-                {needsActionCount > 0 && statusFilter === 'unclaimed'
-                  ? 'Switch to Action to finish pending sign-ins or checkouts.'
-                  : 'Click Refresh to check all storefronts.'}
+            <div className="h-full flex flex-col items-center justify-center text-center text-[#334155] px-6 gap-2">
+              <p className="font-display text-sm font-bold text-[#09152B]">No games in this view</p>
+              <p className="text-xs leading-[1.5]">
+                {searchQuery
+                  ? 'Try clearing your search filter.'
+                  : needsActionCount > 0 && statusFilter === 'unclaimed'
+                    ? 'All direct-claim stores are handled. Check Action for interactive stores.'
+                    : 'Check storefronts for new free games.'}
               </p>
+              {!searchQuery && needsActionCount > 0 && statusFilter === 'unclaimed' ? (
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('needs_action')}
+                  className="mt-1 px-3 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer"
+                >
+                  View {needsActionCount} Action Item{needsActionCount === 1 ? '' : 's'}
+                </button>
+              ) : !searchQuery ? (
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  className="mt-1 px-3 py-1.5 rounded-lg bg-[#1E40AF] hover:bg-[#1E3A8A] text-white text-xs font-semibold cursor-pointer"
+                >
+                  {t('refresh')}
+                </button>
+              ) : null}
             </div>
           ) : (
             visibleItems.map((item) => (

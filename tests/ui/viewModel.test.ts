@@ -125,4 +125,20 @@ describe('popup viewModel', () => {
       expect(translate(locale, 'claimAll').length).toBeGreaterThan(0);
     }
   });
+
+  it('filters feed by searchQuery case-insensitively', () => {
+    const items: FreeGameItem[] = [
+      makeItem({ id: 'epic:1', store: 'epic', title: 'Dying Light: Hellraid' }),
+      makeItem({ id: 'steam:2', store: 'steam', title: 'Julai' }),
+    ];
+
+    const filtered = filterAndSortFeed(items, {
+      storeFilter: 'all',
+      statusFilter: 'unclaimed',
+      includeNotableFree: true,
+      searchQuery: 'julai',
+      now,
+    });
+    expect(filtered.map((i) => i.id)).toEqual(['steam:2']);
+  });
 });
