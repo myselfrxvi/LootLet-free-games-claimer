@@ -139,26 +139,31 @@ export function App() {
 
   if (loading || !snapshot) {
     return (
-      <div className="w-[420px] h-[580px] flex items-center justify-center bg-slate-950 text-slate-400 text-xs">
-        Loading free games...
+      <div className="min-h-screen w-full flex items-center justify-center bg-[#F6F8FC]">
+        <div className="w-[420px] h-[580px] flex items-center justify-center bg-white text-[#4E607D] text-xs font-medium">
+          Loading free games...
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-slate-950">
-      <div className="w-[420px] h-[580px] flex flex-col bg-slate-950 text-slate-100 relative sm:border sm:border-slate-800 sm:rounded-xl overflow-hidden">
-        <header className="flex items-center justify-between px-3 py-2.5 border-b border-slate-800 bg-slate-900">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-md bg-gradient-to-br from-sky-400 to-violet-500 flex items-center justify-center text-[11px] font-black text-slate-950">
-              LL
+    <div className="min-h-screen w-full flex items-center justify-center bg-[#F6F8FC]">
+      <div className="w-[420px] h-[580px] flex flex-col bg-[#F6F8FC] text-[#0F1F3D] relative sm:border sm:border-[#DCE5F2] sm:rounded-xl sm:shadow-sm overflow-hidden">
+        <header className="flex items-center justify-between px-3 py-2.5 border-b border-[#DCE5F2] bg-white">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-[#1D4ED8] flex items-center justify-center relative shrink-0">
+              <span className="text-[11px] font-black text-white tracking-tight">LL</span>
+              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#F97316] ring-2 ring-white" />
             </div>
             <div>
-              <h1 className="text-sm font-bold leading-tight">LootLet</h1>
-              <p className="text-[10px] text-slate-400">
-                {unclaimedCount} unclaimed •{' '}
+              <h1 className="text-[15px] font-bold tracking-tight leading-tight text-[#0F1F3D]">
+                LootLet
+              </h1>
+              <p className="text-[11px] text-[#4E607D]">
+                {unclaimedCount} ready /{' '}
                 {snapshot.state.lastRefreshedAt
-                  ? `Updated ${new Date(snapshot.state.lastRefreshedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                  ? `Synced ${new Date(snapshot.state.lastRefreshedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
                   : 'Not synced yet'}
               </p>
             </div>
@@ -169,14 +174,14 @@ export function App() {
               type="button"
               disabled={refreshing}
               onClick={handleRefresh}
-              className="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-[11px] text-slate-200 cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-[#EEF3FB] hover:bg-[#DCE5F2] disabled:opacity-50 text-[11px] font-semibold text-[#1D4ED8] cursor-pointer"
             >
               {refreshing ? 'Syncing...' : 'Refresh'}
             </button>
             <button
               type="button"
               onClick={() => void chrome.runtime.openOptionsPage()}
-              className="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-white border border-[#DCE5F2] hover:border-[#1D4ED8] text-[11px] font-medium text-[#0F1F3D] cursor-pointer"
               title="Settings"
             >
               Settings
@@ -192,12 +197,12 @@ export function App() {
           onOpenLogin={handleOpenUrl}
         />
 
-        <div className="px-3 py-2.5 border-b border-slate-800/80 flex gap-2 bg-slate-900/40">
+        <div className="px-3 py-2.5 border-b border-[#DCE5F2] flex gap-2 bg-white">
           {unclaimedCount === 0 && needsActionCount > 0 && !snapshot.queue.isRunning ? (
             <button
               type="button"
               onClick={handleOpenNextActionTab}
-              className="flex-1 py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer"
+              className="flex-1 py-2 px-3 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-xs transition cursor-pointer"
             >
               Open Next Pending ({needsActionCount})
             </button>
@@ -206,7 +211,7 @@ export function App() {
               type="button"
               disabled={snapshot.queue.isRunning || unclaimedCount + needsActionCount === 0}
               onClick={handleClaimAll}
-              className="flex-1 py-2 px-3 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-bold text-xs transition cursor-pointer"
+              className="flex-1 py-2 px-3 rounded-lg bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 text-white font-bold text-xs transition cursor-pointer"
             >
               {snapshot.queue.isRunning && snapshot.queue.mode === 'giveaways'
                 ? 'Claiming Silent Queue...'
@@ -217,21 +222,21 @@ export function App() {
           <button
             type="button"
             onClick={() => setF2pOpen(true)}
-            className="px-3 py-2 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/40 text-violet-200 font-semibold text-xs transition cursor-pointer"
+            className="px-3 py-2 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#1D4ED8] font-bold text-xs transition cursor-pointer"
           >
             F2P Vault
           </button>
         </div>
 
         {snapshot.state.discoveryErrors.length > 0 && (
-          <div className="mx-3 mt-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 flex items-center justify-between gap-2">
-            <div className="text-[10px] text-rose-200 truncate" title={snapshot.state.discoveryErrors.join(' | ')}>
+          <div className="mx-3 mt-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1.5 flex items-center justify-between gap-2">
+            <div className="text-[11px] text-[#B91C1C] truncate" title={snapshot.state.discoveryErrors.join(' | ')}>
               Feed warning: {snapshot.state.discoveryErrors[0]}
             </div>
             <button
               type="button"
               onClick={handleDismissErrors}
-              className="shrink-0 text-[10px] text-rose-300 hover:text-rose-100 cursor-pointer"
+              className="shrink-0 text-[11px] font-semibold text-[#B91C1C] hover:underline cursor-pointer"
             >
               Dismiss
             </button>
@@ -239,22 +244,22 @@ export function App() {
         )}
 
         {needsActionCount > 0 && (
-          <div className="mx-3 mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 flex items-center justify-between gap-2">
-            <div className="text-[11px] text-amber-200">
-              <span className="font-semibold">{needsActionCount}</span> game(s) need login,
-              checkout, or manual verification.
+          <div className="mx-3 mt-2 rounded-lg border border-[#FED7AA] bg-[#FFF7ED] px-2.5 py-2 flex items-center justify-between gap-2">
+            <div className="text-[11px] text-[#9A3412]">
+              <span className="font-bold">{needsActionCount}</span> game(s) need sign-in,
+              checkout, or verification.
             </div>
             <button
               type="button"
               onClick={handleOpenNextActionTab}
-              className="shrink-0 px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer"
+              className="shrink-0 px-2.5 py-1 rounded-md bg-[#F97316] hover:bg-[#EA580C] text-white text-[11px] font-bold cursor-pointer"
             >
               Open Next Tab
             </button>
           </div>
         )}
 
-        <div className="flex items-center gap-1 px-3 pt-2 pb-1">
+        <div className="flex items-center gap-1 px-3 pt-2 pb-1 bg-[#F6F8FC]">
           {(
             [
               ['unclaimed', 'Unclaimed'],
@@ -267,10 +272,10 @@ export function App() {
               key={key}
               type="button"
               onClick={() => setStatusFilter(key)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
                 statusFilter === key
-                  ? 'bg-slate-800 text-sky-300'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
+                  : 'text-[#4E607D] hover:text-[#0F1F3D]'
               }`}
             >
               {label}
@@ -278,10 +283,10 @@ export function App() {
           ))}
         </div>
 
-        <main className="flex-1 overflow-y-auto px-3 py-2 space-y-2">
+        <main className="flex-1 overflow-y-auto px-3 py-2 space-y-2 bg-[#F6F8FC]">
           {visibleItems.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 px-6">
-              <p className="text-xs font-medium text-slate-300">No games in this view</p>
+            <div className="h-full flex flex-col items-center justify-center text-center text-[#4E607D] px-6">
+              <p className="text-xs font-semibold text-[#0F1F3D]">No games in this view</p>
               <p className="mt-1 text-[11px]">
                 Click Refresh to check all storefronts or switch tabs above.
               </p>

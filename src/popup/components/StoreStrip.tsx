@@ -19,14 +19,14 @@ export function StoreStrip({
   const visibleSessions = sessions.filter((s) => enabledSet.has(s.store));
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-slate-800/80 bg-slate-900/60">
+    <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-[#DCE5F2] bg-[#F6F8FC]">
       <button
         type="button"
         onClick={() => onSelectStore('all')}
-        className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer ${
+        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer ${
           activeStore === 'all'
-            ? 'bg-sky-500 text-slate-950 font-semibold'
-            : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+            ? 'bg-[#1D4ED8] text-white'
+            : 'bg-white text-[#4E607D] border border-[#DCE5F2] hover:border-[#1D4ED8] hover:text-[#1D4ED8]'
         }`}
       >
         All
@@ -39,14 +39,16 @@ export function StoreStrip({
             key={session.store}
             className={`inline-flex items-center rounded-full text-[11px] font-medium transition ${
               selected
-                ? 'bg-sky-500 text-slate-950 font-semibold'
-                : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700'
+                ? 'bg-[#1D4ED8] text-white font-semibold'
+                : 'bg-white text-[#0F1F3D] border border-[#DCE5F2] hover:border-[#1D4ED8]'
             }`}
           >
             {session.loggedIn ? (
               <span
                 title={`${STORE_LABELS[session.store]}: Connected`}
-                className="ml-2 w-2 h-2 rounded-full bg-emerald-400 shrink-0"
+                className={`ml-2 w-2 h-2 rounded-full shrink-0 ${
+                  selected ? 'bg-emerald-300' : 'bg-[#16A34A]'
+                }`}
               />
             ) : (
               <button
@@ -54,15 +56,15 @@ export function StoreStrip({
                 onClick={() => onOpenLogin(session.loginUrl)}
                 title={`Sign in to ${STORE_LABELS[session.store]}`}
                 aria-label={`Sign in to ${STORE_LABELS[session.store]}`}
-                className="ml-1.5 p-0.5 rounded-full hover:bg-amber-400/20 cursor-pointer flex items-center justify-center"
+                className="ml-1.5 p-0.5 rounded-full hover:bg-[#FFF7ED] cursor-pointer flex items-center justify-center"
               >
-                <span className="w-2 h-2 rounded-full bg-amber-400 block" />
+                <span className="w-2 h-2 rounded-full bg-[#F97316] block" />
               </button>
             )}
             <button
               type="button"
               onClick={() => onSelectStore(selected ? 'all' : session.store)}
-              className="pl-1.5 pr-2 py-1 cursor-pointer"
+              className="pl-1.5 pr-2.5 py-1 cursor-pointer"
             >
               {STORE_LABELS[session.store]}
             </button>

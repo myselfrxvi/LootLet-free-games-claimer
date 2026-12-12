@@ -9,7 +9,7 @@ export interface NotifierDeps {
 
 const defaultSetBadgeText = async (text: string): Promise<void> => {
   if (typeof chrome === 'undefined' || !chrome.action?.setBadgeText) return;
-  await chrome.action.setBadgeBackgroundColor({ color: '#0ea5e9' }).catch(() => {});
+  await chrome.action.setBadgeBackgroundColor({ color: '#EA580C' }).catch(() => {});
   await chrome.action.setBadgeText({ text });
 };
 

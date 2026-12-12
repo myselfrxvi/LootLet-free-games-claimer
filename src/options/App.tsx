@@ -13,7 +13,7 @@ export function OptionsApp() {
 
   if (!snapshot) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center text-sm">
+      <div className="min-h-screen bg-[#F6F8FC] text-[#4E607D] flex items-center justify-center text-sm">
         Loading settings...
       </div>
     );
@@ -45,37 +45,47 @@ export function OptionsApp() {
   const claimedHistory = state.claimHistory;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 py-8 px-4">
+    <div className="min-h-screen bg-[#F6F8FC] text-[#0F1F3D] py-8 px-4">
       <div className="max-w-2xl mx-auto space-y-6">
         <header className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold">LootLet — Settings</h1>
-            <p className="text-xs text-slate-400 mt-1">
-              Configure storefronts, background polling, notifications, and claim history.
-            </p>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#1D4ED8] flex items-center justify-center relative shrink-0">
+              <span className="text-sm font-black text-white">LL</span>
+              <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#F97316] ring-2 ring-[#F6F8FC]" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight">LootLet — Settings</h1>
+              <p className="text-xs text-[#4E607D] mt-0.5">
+                Configure storefronts, background polling, notifications, and claim history.
+              </p>
+            </div>
           </div>
           {savedMsg && (
-            <span className="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 text-xs">
+            <span className="px-2.5 py-1 rounded-md bg-[#ECFDF5] border border-[#BBF7D0] text-[#15803D] text-xs font-semibold">
               {savedMsg}
             </span>
           )}
         </header>
 
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4 space-y-3">
-          <h2 className="text-sm font-semibold">Enabled Storefronts</h2>
+        <section className="rounded-xl border border-[#DCE5F2] bg-white p-4 space-y-3">
+          <h2 className="text-sm font-bold text-[#0F1F3D]">Enabled Storefronts</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {ALL_STORES.map((store) => {
               const checked = settings.enabledStores.includes(store);
               return (
                 <label
                   key={store}
-                  className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs cursor-pointer"
+                  className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer transition ${
+                    checked
+                      ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]'
+                      : 'border-[#DCE5F2] bg-[#F6F8FC] text-[#4E607D]'
+                  }`}
                 >
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => toggleStore(store)}
-                    className="accent-sky-500"
+                    className="accent-[#1D4ED8]"
                   />
                   <span>{STORE_LABELS[store]}</span>
                 </label>
@@ -84,20 +94,20 @@ export function OptionsApp() {
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4 space-y-4">
-          <h2 className="text-sm font-semibold">Discovery & Notifications</h2>
+        <section className="rounded-xl border border-[#DCE5F2] bg-white p-4 space-y-4">
+          <h2 className="text-sm font-bold text-[#0F1F3D]">Discovery & Notifications</h2>
 
           <div className="flex items-center justify-between gap-4">
             <div>
-              <div className="text-xs font-medium">Background Polling Interval</div>
-              <div className="text-[11px] text-slate-400">
+              <div className="text-xs font-semibold">Background Polling Interval</div>
+              <div className="text-[11px] text-[#4E607D]">
                 How often to check storefronts and update the badge count
               </div>
             </div>
             <select
               value={settings.pollIntervalMinutes}
               onChange={(e) => void updateSettings({ pollIntervalMinutes: Number(e.target.value) })}
-              className="rounded-md bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs"
+              className="rounded-lg bg-[#F6F8FC] border border-[#DCE5F2] px-2.5 py-1.5 text-xs font-medium text-[#0F1F3D] focus:outline-none focus:border-[#1D4ED8]"
             >
               <option value={30}>Every 30 minutes</option>
               <option value={60}>Every 1 hour</option>
@@ -109,8 +119,8 @@ export function OptionsApp() {
 
           <label className="flex items-center justify-between gap-4 cursor-pointer">
             <div>
-              <div className="text-xs font-medium">Desktop Notifications</div>
-              <div className="text-[11px] text-slate-400">
+              <div className="text-xs font-semibold">Desktop Notifications</div>
+              <div className="text-[11px] text-[#4E607D]">
                 Notify when new limited-time giveaways or notable freebies appear
               </div>
             </div>
@@ -118,14 +128,14 @@ export function OptionsApp() {
               type="checkbox"
               checked={settings.notificationsEnabled}
               onChange={(e) => void updateSettings({ notificationsEnabled: e.target.checked })}
-              className="accent-sky-500"
+              className="accent-[#1D4ED8]"
             />
           </label>
 
           <label className="flex items-center justify-between gap-4 cursor-pointer">
             <div>
-              <div className="text-xs font-medium">Show Notable Permanently Free Games</div>
-              <div className="text-[11px] text-slate-400">
+              <div className="text-xs font-semibold">Show Notable Permanently Free Games</div>
+              <div className="text-[11px] text-[#4E607D]">
                 Include standalone permanently free full games in the main feed (F2P Vault stays separate)
               </div>
             </div>
@@ -133,40 +143,42 @@ export function OptionsApp() {
               type="checkbox"
               checked={settings.includeNotableFree}
               onChange={(e) => void updateSettings({ includeNotableFree: e.target.checked })}
-              className="accent-sky-500"
+              className="accent-[#1D4ED8]"
             />
           </label>
         </section>
 
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4 space-y-3">
+        <section className="rounded-xl border border-[#DCE5F2] bg-white p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Claim History ({claimedHistory.length})</h2>
+            <h2 className="text-sm font-bold text-[#0F1F3D]">
+              Claim History ({claimedHistory.length})
+            </h2>
             <button
               type="button"
               onClick={() => {
                 void sendRuntimeMessage<StateSnapshot>({ type: 'CLEAR_CACHE' }).then(setSnapshot);
               }}
-              className="px-3 py-1.5 rounded-md bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-xs cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FED7AA] text-[#C2410C] text-xs font-semibold cursor-pointer"
             >
               Reset & Resync Cache
             </button>
           </div>
 
           {claimedHistory.length === 0 ? (
-            <p className="text-xs text-slate-400">No claimed games recorded yet.</p>
+            <p className="text-xs text-[#4E607D]">No claimed games recorded yet.</p>
           ) : (
             <div className="space-y-1.5 max-h-60 overflow-y-auto">
               {claimedHistory.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-3 rounded-lg bg-slate-950/70 border border-slate-800 px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-3 rounded-lg bg-[#F6F8FC] border border-[#DCE5F2] px-3 py-2 text-xs"
                 >
                   <div className="min-w-0 flex items-center flex-wrap gap-2">
-                    <span className="font-medium">{item.title}</span>
-                    <span className="text-slate-400">({STORE_LABELS[item.store]})</span>
+                    <span className="font-semibold text-[#0F1F3D]">{item.title}</span>
+                    <span className="text-[#4E607D]">({STORE_LABELS[item.store]})</span>
                     {item.redeemCode && (
                       <>
-                        <code className="text-emerald-300 font-mono text-[11px]">
+                        <code className="text-[#1D4ED8] font-mono font-semibold text-[11px]">
                           {item.redeemCode}
                         </code>
                         <button
@@ -176,7 +188,7 @@ export function OptionsApp() {
                             setCopiedId(item.id);
                             setTimeout(() => setCopiedId(null), 1500);
                           }}
-                          className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200 cursor-pointer"
+                          className="px-1.5 py-0.5 rounded bg-white border border-[#DCE5F2] hover:border-[#1D4ED8] text-[10px] font-medium text-[#1D4ED8] cursor-pointer"
                         >
                           {copiedId === item.id ? 'Copied' : 'Copy'}
                         </button>
@@ -184,7 +196,7 @@ export function OptionsApp() {
                           <button
                             type="button"
                             onClick={() => void chrome.tabs.create({ url: item.redeemUrl!, active: true })}
-                            className="px-1.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-[10px] text-slate-950 font-semibold cursor-pointer"
+                            className="px-2 py-0.5 rounded bg-[#F97316] hover:bg-[#EA580C] text-[10px] text-white font-semibold cursor-pointer"
                           >
                             Redeem
                           </button>
@@ -192,7 +204,7 @@ export function OptionsApp() {
                       </>
                     )}
                   </div>
-                  <span className="shrink-0 text-emerald-300 text-[11px]">
+                  <span className="shrink-0 text-[#15803D] font-semibold text-[11px]">
                     {item.status === 'already_owned' ? 'Owned' : 'Claimed'}
                   </span>
                 </div>

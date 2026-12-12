@@ -54,14 +54,14 @@ function renderStatusBanner(
       bottom: '16px',
       right: '16px',
       zIndex: '2147483647',
-      background: '#0f172a',
-      color: '#f8fafc',
-      border: '1px solid #38bdf8',
+      background: '#FFFFFF',
+      color: '#0F1F3D',
+      border: '2px solid #1D4ED8',
       borderRadius: '10px',
       padding: '12px 14px',
       fontFamily: 'system-ui, sans-serif',
       fontSize: '13px',
-      boxShadow: '0 10px 25px rgba(0,0,0,0.45)',
+      boxShadow: '0 10px 28px rgba(15, 31, 61, 0.18)',
       maxWidth: '340px',
       display: 'flex',
       flexDirection: 'column',
@@ -73,7 +73,7 @@ function renderStatusBanner(
   banner.textContent = '';
   const title = document.createElement('div');
   title.style.fontWeight = '700';
-  title.style.color = '#38bdf8';
+  title.style.color = '#1D4ED8';
   title.textContent = 'LootLet';
   const body = document.createElement('div');
   body.textContent = message;
@@ -124,8 +124,8 @@ function renderStatusBanner(
     const nextBtn = document.createElement('button');
     nextBtn.textContent = `Next Pending (${options.remainingPendingCount})`;
     Object.assign(nextBtn.style, {
-      background: '#f59e0b',
-      color: '#0f172a',
+      background: '#F97316',
+      color: '#FFFFFF',
       border: 'none',
       borderRadius: '6px',
       padding: '6px 10px',
