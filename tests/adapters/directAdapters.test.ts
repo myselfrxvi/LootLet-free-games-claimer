@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest';
+import { steamAdapter } from '../../src/adapters/steamAdapter';
+import { gogAdapter, redeemGogKey } from '../../src/adapters/gogAdapter';
+import { primeAdapter } from '../../src/adapters/primeAdapter';
+import type { CookieReader, CookieValue, FreeGameItem } from '../../src/shared/types';
+
+function makeCookieReader(map: Record<string, CookieValue[]>): CookieReader {
+  return async ({ url, domain, name }) => {
+    const key = url || domain || '';
+    const found = Object.entries(map).find(([k]) => key.includes(k))?.[1] ?? [];
+    return name ? found.filter((c) => c.name === name) : found;
+  };
+}
+
+function makeItem(overrides: Partial<FreeGameItem> = {}): FreeGameItem {
+  return {
+    id: 'steam:440120',
+    store: 'steam',
+    title: 'Test Game',
+    url: 'https://store.steampowered.com/app/440120/',
+    claimUrl: 'https://store.steampowered.com/app/440120/',
+    imageUrl: '',
+    kind: 'giveaway',
+    isDlc: false,
+    endsAt: null,
+    worth: '$9.99',
+    status: 'unclaimed',
+    ...overrides,
+  };
+}
+
+describe('direct-capable store adapters', () => {
+  describe('steamAdapter', () => {
+    it('returns needs_action when Steam session cookies are missing', async () => {
+      const result = await steamAdapter.claimDirect(makeItem({ subIds: ['99001'] }), {
+        cookieReader: makeCookieReader({}),
+        fetchFn: async () => new Response('ok'),
+      });
+
+      expect(result.status).toBe('needs_action');
+      expect(result.actionReason).toMatch(/sign in/i);
+    });
+
+    it('resolves subId from store page HTML and claims via addfreelicense', async () => {
+      const calls: Array<{ url: string; body?: string }> = [];
+      const result = await steamAdapter.claimDirect(makeItem(), {
+        cookieReader: makeCookieReader({
+          'store.steampowered.com': [
+            { name: 'steamLoginSecure', value: 'token-123' },
+            { name: 'sessionid', value: 'sess-abc' },
+          ],
+        }),
+        fetchFn: async (input, init) => {
+          const url = typeof input === 'string' ? input : input.toString();
+          calls.push({ url, body: typeof init?.body === 'string' ? init.body : undefined });
+          if (url.includes('/app/440120/')) {
+            return new Response('<a onclick="AddFreeLicense( 555666, \'Free Game\' )">Add</a>', {
+              status: 200,
+            });
+          }
+          if (url.includes('/checkout/addfreelicense')) {
+            return new Response('<div class="add_free_content_success">Success!</div>', {
+              status: 200,
+            });
+          }
+          return new Response('', { status: 404 });
+        },
+      });
+
+      expect(result.status).toBe('claimed');
+      const postCall = calls.find((c) => c.url.includes('/checkout/addfreelicense'));
+      expect(postCall?.body).toContain('subid=555666');
+      expect(postCall?.body).toContain('sessionid=sess-abc');
+    });
+
+    it('returns skipped when DLC requires unowned base game', async () => {
+      const result = await steamAdapter.claimDirect(
+        makeItem({ isDlc: true, subIds: ['888111'] }),
+        {
+          cookieReader: makeCookieReader({
+            'store.steampowered.com': [
+              { name: 'steamLoginSecure', value: 'token-123' },
+              { name: 'sessionid', value: 'sess-abc' },
+            ],
+          }),
+          fetchFn: async () =>
+            new Response('There was a problem: requires ownership of another product.', {
+              status: 200,
+            }),
+        },
+      );
+
+      expect(result.status).toBe('skipped');
+      expect(result.actionReason).toBe('Requires base game');
+    });
+
+    it('detects already owned packages cleanly', async () => {
+      const result = await steamAdapter.claimDirect(makeItem({ subIds: ['888222'] }), {
+        cookieReader: makeCookieReader({
+          'store.steampowered.com': [
+            { name: 'steamLoginSecure', value: 'token-123' },
+            { name: 'sessionid', value: 'sess-abc' },
+          ],
+        }),
+        fetchFn: async () =>
+          new Response(JSON.stringify({ success: 1, purchaseresultdetail: 9 }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      });
+
+      expect(result.status).toBe('already_owned');
+    });
+  });
+
+  describe('gogAdapter', () => {
+    it('claims active GOG giveaway via /giveaway/claim when authenticated', async () => {
+      const result = await gogAdapter.claimDirect(
+        makeItem({ id: 'gog:freebie', store: 'gog', claimUrl: 'https://www.gog.com/giveaway/claim' }),
+        {
+          cookieReader: makeCookieReader({
+            'gog.com': [{ name: 'gog-al', value: 'auth-cookie' }],
+          }),
+          fetchFn: async () => new Response(JSON.stringify({ status: 'ok' }), { status: 200 }),
+        },
+      );
+
+      expect(result.status).toBe('claimed');
+    });
+
+    it('auto-redeems GOG key when signed in and falls back to redeem URL when not signed in', async () => {
+      const signedInRes = await redeemGogKey('ABCD-1234', {
+        cookieReader: makeCookieReader({
+          'gog.com': [{ name: 'gog-al', value: 'auth-cookie' }],
+        }),
+        fetchFn: async () => new Response(JSON.stringify({ success: true }), { status: 200 }),
+      });
+      expect(signedInRes.status).toBe('claimed');
+      expect(signedInRes.redeemCode).toBe('ABCD-1234');
+
+      const signedOutRes = await redeemGogKey('ABCD-1234', {
+        cookieReader: makeCookieReader({}),
+        fetchFn: async () => new Response('', { status: 401 }),
+      });
+      expect(signedOutRes.status).toBe('needs_action');
+      expect(signedOutRes.redeemCode).toBe('ABCD-1234');
+      expect(signedOutRes.redeemUrl).toBe('https://www.gog.com/redeem/ABCD-1234');
+    });
+  });
+
+  describe('primeAdapter', () => {
+    it('claims Prime offer, captures GOG key, and preserves fallback redeemUrl if GOG is not signed in', async () => {
+      const item = makeItem({
+        id: 'prime:offer-xyz',
+        store: 'prime',
+        offerId: 'offer-xyz',
+        claimUrl: 'https://gaming.amazon.com/claims/offer-xyz',
+      });
+
+      const result = await primeAdapter.claimDirect(item, {
+        cookieReader: makeCookieReader({
+          'gaming.amazon.com': [
+            { name: 'session-id', value: 'amz-sess' },
+            { name: 'csrf-token', value: 'csrf-999' },
+          ],
+        }),
+        fetchFn: async (input) => {
+          const url = typeof input === 'string' ? input : input.toString();
+          if (url.includes('gaming.amazon.com/graphql')) {
+            return new Response(
+              JSON.stringify({
+                data: {
+                  claimOffer: {
+                    claimCode: 'GOG-KEY-777',
+                    redemptionInstructions: 'Redeem at gog.com/redeem',
+                  },
+                },
+              }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
+            );
+          }
+          return new Response('', { status: 404 });
+        },
+      });
+
+      expect(result.status).toBe('claimed');
+      expect(result.redeemCode).toBe('GOG-KEY-777');
+      expect(result.redeemStore).toBe('gog');
+      expect(result.redeemUrl).toBe('https://www.gog.com/redeem/GOG-KEY-777');
+    });
+  });
+});
