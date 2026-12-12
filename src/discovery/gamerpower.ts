@@ -28,8 +28,7 @@ function detectStore(raw: GamerPowerRaw): StoreId | null {
 
 function cleanTitle(rawTitle: string): string {
   return rawTitle
-    .replace(/\s*\((?:Epic Games|Steam|GOG|itch\.io|Humble|Prime Gaming)[^)]*\)\s*/gi, ' ')
-    .replace(/\s+Giveaway$/i, '')
+    .replace(/\s*\((?:Epic Games|Steam|GOG|itch\.io|Humble|Prime Gaming)[^)]*\)\s*(?:Giveaway)?/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

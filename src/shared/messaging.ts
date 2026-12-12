@@ -1,0 +1,28 @@
+import type { ClaimStatus, FreeGameItem, PersistedState, QueueState, SessionStatus, UserSettings } from './types';
+
+export type RuntimeMessage =
+  | { type: 'GET_STATE' }
+  | { type: 'REFRESH_FEEDS' }
+  | { type: 'START_CLAIM_ALL' }
+  | { type: 'START_F2P_VAULT'; itemIds?: string[] }
+  | { type: 'CLAIM_ONE'; itemId: string }
+  | { type: 'ADD_CUSTOM_F2P'; appOrSubId: string; title?: string }
+  | { type: 'OPEN_ACTION_TAB'; itemId: string }
+  | { type: 'OPEN_NEXT_ACTION_TAB' }
+  | { type: 'MARK_ITEM_STATUS'; itemId: string; status: ClaimStatus }
+  | { type: 'CHECK_ALL_SESSIONS' }
+  | { type: 'SAVE_SETTINGS'; patch: Partial<UserSettings> }
+  | { type: 'CLEAR_CACHE' }
+  | { type: 'GET_ACTIVE_TAB_CLAIM_CONTEXT' }
+  | { type: 'CONTENT_CLAIM_EVENT'; itemId: string; status: ClaimStatus };
+
+export interface StateSnapshot {
+  state: PersistedState;
+  settings: UserSettings;
+  queue: QueueState;
+  sessions: SessionStatus[];
+}
+
+export async function sendRuntimeMessage<T = unknown>(message: RuntimeMessage): Promise<T> {
+  return chrome.runtime.sendMessage(message) as Promise<T>;
+}

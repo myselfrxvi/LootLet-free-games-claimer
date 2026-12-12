@@ -1,0 +1,72 @@
+import { loadSettings, loadState, saveSeenIds, type StorageAreaLike } from '../shared/storage';
+import type { FreeGameItem } from '../shared/types';
+
+export interface NotifierDeps {
+  storage?: StorageAreaLike;
+  setBadgeText?: (text: string) => Promise<void>;
+  createNotification?: (options: { title: string; message: string }) => Promise<void>;
+}
+
+const defaultSetBadgeText = async (text: string): Promise<void> => {
+  if (typeof chrome === 'undefined' || !chrome.action?.setBadgeText) return;
+  await chrome.action.setBadgeBackgroundColor({ color: '#0ea5e9' }).catch(() => {});
+  await chrome.action.setBadgeText({ text });
+};
+
+const defaultCreateNotification = async (options: {
+  title: string;
+  message: string;
+}): Promise<void> => {
+  if (typeof chrome === 'undefined' || !chrome.notifications?.create) return;
+  const iconUrl = chrome.runtime?.getURL?.('icons/icon128.png') ?? 'icons/icon128.png';
+  await chrome.notifications.create(`fgc-${Date.now()}`, {
+    type: 'basic',
+    iconUrl,
+    title: options.title,
+    message: options.message,
+  });
+};
+
+export function countUnclaimedPrimary(
+  items: FreeGameItem[],
+  includeNotableFree: boolean,
+): FreeGameItem[] {
+  return items.filter((item) => {
+    if (item.kind === 'f2p') return false;
+    if (item.kind === 'notable_free' && !includeNotableFree) return false;
+    return item.status === 'unclaimed' || item.status === 'needs_action';
+  });
+}
+
+export async function syncBadgeAndNotify(
+  items: FreeGameItem[],
+  deps: NotifierDeps = {},
+): Promise<void> {
+  const storage = deps.storage;
+  const setBadgeText = deps.setBadgeText ?? defaultSetBadgeText;
+  const createNotification = deps.createNotification ?? defaultCreateNotification;
+
+  const [settings, state] = await Promise.all([loadSettings(storage), loadState(storage)]);
+  const primaryActive = countUnclaimedPrimary(items, settings.includeNotableFree);
+
+  await setBadgeText(primaryActive.length > 0 ? String(primaryActive.length) : '');
+
+  const seenSet = new Set(state.seenIds);
+  const newlyDiscovered = primaryActive.filter((item) => !seenSet.has(item.id));
+
+  if (newlyDiscovered.length > 0) {
+    if (settings.notificationsEnabled) {
+      const firstTitle = newlyDiscovered[0].title;
+      const title =
+        newlyDiscovered.length === 1
+          ? `New Free Game: ${firstTitle}`
+          : `${newlyDiscovered.length} New Free Games Available`;
+      const message =
+        newlyDiscovered.length === 1
+          ? `Claim ${firstTitle} (${newlyDiscovered[0].store.toUpperCase()}) now.`
+          : `${firstTitle} and ${newlyDiscovered.length - 1} more free games are ready to claim.`;
+      await createNotification({ title, message });
+    }
+    await saveSeenIds([...state.seenIds, ...newlyDiscovered.map((i) => i.id)], storage);
+  }
+}
