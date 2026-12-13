@@ -2,6 +2,8 @@ import { getAdapter } from '../adapters/registry';
 import { createCustomSteamF2PItem } from '../discovery/f2pCatalog';
 import { ALL_STORES, type SessionStatus } from '../shared/types';
 import { hasStorePermission } from '../shared/permissions';
+import { passSteamAgeCheckInMainWorld, registerSteamKeyInMainWorld } from '../content/steamHelpers';
+import { withEpicEnglishLocale } from '../content/epicClaimer';
 import {
   clearDiscoveryCache,
   loadQueue,
@@ -21,6 +23,18 @@ const POLL_ALARM_NAME = 'fgc_poll_feeds';
 const TAB_CONTEXT_KEY = 'fgc_active_tab_claims';
 const QUIET_QUEUE_KEY = 'fgc_quiet_pending_ids';
 const MAX_CONCURRENT_QUIET_TABS = 2;
+let keepAliveTimer: ReturnType<typeof setInterval> | null = null;
+
+function syncQuietKeepAlive(hasActiveQuietTabs: boolean): void {
+  if (hasActiveQuietTabs && keepAliveTimer === null) {
+    keepAliveTimer = setInterval(() => {
+      void chrome.tabs.query({ active: true }).catch(() => {});
+    }, 20_000);
+  } else if (!hasActiveQuietTabs && keepAliveTimer !== null) {
+    clearInterval(keepAliveTimer);
+    keepAliveTimer = null;
+  }
+}
 
 interface StoredTabClaimEntry {
   itemId: string;
@@ -63,9 +77,10 @@ async function pumpQuietTabQueue(): Promise<void> {
   if (!settings.quietTabClaiming) return;
 
   const [pendingIds, tabMap] = await Promise.all([getQuietPendingIds(), getTabClaimMap()]);
+  const activeQuietCount = Object.values(tabMap).filter((e) => e.autoCloseOnClaim).length;
+  syncQuietKeepAlive(activeQuietCount > 0 || pendingIds.length > 0);
   if (!pendingIds.length) return;
 
-  const activeQuietCount = Object.values(tabMap).filter((e) => e.autoCloseOnClaim).length;
   const slots = Math.max(0, MAX_CONCURRENT_QUIET_TABS - activeQuietCount);
   if (slots === 0) return;
 
@@ -73,8 +88,12 @@ async function pumpQuietTabQueue(): Promise<void> {
   const remaining = pendingIds.slice(slots);
   await setQuietPendingIds(remaining);
 
-  for (const itemId of toLaunch) {
-    await openActionTabForItem(itemId, { active: false, autoCloseOnClaim: true });
+  for (let i = 0; i < toLaunch.length; i++) {
+    if (i > 0) {
+      const staggerMs = 1500 + Math.floor(Math.random() * 1500);
+      await new Promise((r) => setTimeout(r, staggerMs));
+    }
+    await openActionTabForItem(toLaunch[i], { active: false, autoCloseOnClaim: true });
   }
 }
 
@@ -133,8 +152,8 @@ async function openActionTabForItem(
 
   const adapter = getAdapter(item.store);
   const session = await adapter.checkSession();
-  const claimUrl =
-    item.redeemUrl && item.status === 'claimed' ? item.redeemUrl : item.claimUrl || item.url;
+  const rawClaimUrl = item.redeemUrl || item.claimUrl || item.url;
+  const claimUrl = item.store === 'epic' ? withEpicEnglishLocale(rawClaimUrl) : rawClaimUrl;
   const awaitingLogin = !session.loggedIn;
   const targetUrl = awaitingLogin ? session.loginUrl : claimUrl;
 
@@ -219,13 +238,19 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
           const loggedInSet = new Set(
             snap.sessions.filter((s) => s.loggedIn).map((s) => s.store),
           );
+          const seenUrls = new Set<string>();
           const quietIds = snap.state.items
-            .filter(
-              (i) =>
-                i.status === 'needs_action' &&
-                i.kind !== 'upcoming' &&
-                loggedInSet.has(i.store),
-            )
+            .filter((i) => {
+              if (i.status !== 'needs_action' || i.kind === 'upcoming' || !loggedInSet.has(i.store)) {
+                return false;
+              }
+              const target = i.redeemUrl || i.claimUrl || i.url;
+              if (target.includes('gog.com/en/checkout')) {
+                if (seenUrls.has(target)) return false;
+                seenUrls.add(target);
+              }
+              return true;
+            })
             .map((i) => i.id);
           quietTabsQueued = quietIds.length;
           if (quietIds.length > 0) {
@@ -442,9 +467,35 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
           actionReason: message.status === 'skipped' ? 'Requires base game' : undefined,
           claimedAt: message.status === 'claimed' ? new Date().toISOString() : undefined,
         });
+        if (message.status === 'claimed') {
+          const preState = await loadState();
+          const claimedItem = preState.items.find((i) => i.id === message.itemId);
+          if (claimedItem?.store === 'gog' && claimedItem.redeemUrl?.includes('/checkout')) {
+            const nowIso = new Date().toISOString();
+            for (const other of preState.items) {
+              if (
+                other.id !== claimedItem.id &&
+                other.store === 'gog' &&
+                other.status === 'needs_action' &&
+                other.redeemUrl?.includes('/checkout')
+              ) {
+                await updateItem(other.id, {
+                  status: 'claimed',
+                  actionReason: undefined,
+                  claimedAt: nowIso,
+                });
+              }
+            }
+          }
+        }
         const tabId = sender.tab?.id;
         let shouldAutoClose = false;
-        if (tabId !== undefined && (message.status === 'claimed' || message.status === 'skipped')) {
+        if (
+          tabId !== undefined &&
+          (message.status === 'claimed' ||
+            message.status === 'already_owned' ||
+            message.status === 'skipped')
+        ) {
           const map = await getTabClaimMap();
           shouldAutoClose = Boolean(map[String(tabId)]?.autoCloseOnClaim);
           await removeTabClaimItem(tabId);
@@ -459,6 +510,52 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         }
         await pumpQuietTabQueue();
         sendResponse({ ok: true, remainingPendingCount });
+        return;
+      }
+      case 'STEAM_PASS_AGE_CHECK': {
+        const tabId = sender.tab?.id;
+        if (tabId !== undefined && chrome.scripting?.executeScript) {
+          const [res] = await chrome.scripting
+            .executeScript({ target: { tabId }, world: 'MAIN', func: passSteamAgeCheckInMainWorld })
+            .catch(() => [null]);
+          sendResponse(res?.result ?? 'no-form');
+          return;
+        }
+        sendResponse('no-form');
+        return;
+      }
+      case 'STEAM_REGISTER_KEY': {
+        const tabId = sender.tab?.id;
+        if (tabId !== undefined && chrome.scripting?.executeScript) {
+          const [res] = await chrome.scripting
+            .executeScript({ target: { tabId }, world: 'MAIN', func: registerSteamKeyInMainWorld })
+            .catch(() => [null]);
+          sendResponse(res?.result === true);
+          return;
+        }
+        sendResponse(false);
+        return;
+      }
+      case 'REDEEM_PENDING_KEY': {
+        const state = await loadState();
+        const item = state.items.find((i) => i.id === message.itemId);
+        if (item?.redeemUrl) {
+          const tab = await chrome.tabs.create({ url: item.redeemUrl, active: false });
+          if (tab.id !== undefined) {
+            await setTabClaimEntry(tab.id, {
+              itemId: item.id,
+              claimUrl: item.redeemUrl,
+              awaitingLogin: false,
+              autoCloseOnClaim: true,
+            });
+          }
+        }
+        sendResponse({ ok: Boolean(item?.redeemUrl) });
+        return;
+      }
+      case 'DISMISS_PENDING_KEY': {
+        await updateItem(message.itemId, { redeemStatus: 'redeemed' });
+        sendResponse(await buildSnapshot());
         return;
       }
     }

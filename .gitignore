@@ -5,3 +5,4 @@ release/
 .superpowers/
 *.log
 .DS_Store
+pending_task.md

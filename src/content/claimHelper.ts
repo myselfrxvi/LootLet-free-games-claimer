@@ -1,5 +1,20 @@
 import { pickNextAutoClickLabel } from './pageInspector';
 import type { ActiveTabClaimContext } from '../shared/messaging';
+import {
+  isSteamAgeCheckPage,
+  markSteamAgeCheckPassed,
+  readSteamKeyResult,
+  takeSteamAgeCheckMark,
+} from './steamHelpers';
+import {
+  markEpicSecurityResume,
+  realClick,
+  takeEpicSecurityResume,
+  tryGogCodeRedemption,
+  tryLegacyGamesRedemption,
+  tryMicrosoftCodeRedemption,
+} from './redeemHelpers';
+import { runEpicAutonomousClaim } from './epicClaimer';
 
 const BANNER_ID = 'lootlet-guided-claim-banner';
 
@@ -253,8 +268,72 @@ async function runGuidedCheck(): Promise<void> {
   if (!context?.itemId) return;
   const { itemId, claimUrl, awaitingLogin, remainingPendingCount } = context;
 
-  // Attempt same-origin Steam addfreelicense directly from store.steampowered.com
+  // Handle Epic Cloudflare / security check reload resume & autonomous iframe checkout
+  if (window === window.top && window.location.hostname.includes('epicgames.com')) {
+    if (takeEpicSecurityResume(window.sessionStorage, window.location.href)) {
+      renderStatusBanner('Security check passed — resuming Epic claim...', itemId, {
+        showConfirmButton: true,
+        remainingPendingCount,
+      });
+    }
+    if (!detectLoginForm() && !window.location.pathname.includes('/free-games')) {
+      await runEpicAutonomousClaim({
+        onStatus: (msg, showConfirmButton) => {
+          renderStatusBanner(msg, itemId, { showConfirmButton, remainingPendingCount });
+        },
+        onNeedsAttention: async (reason) => {
+          await chrome.runtime
+            .sendMessage({ type: 'CONTENT_TAB_NEEDS_ATTENTION', itemId, reason })
+            .catch(() => {});
+          renderStatusBanner(reason, itemId, { showConfirmButton: true, remainingPendingCount });
+        },
+        onResult: async (status) => {
+          await chrome.runtime
+            .sendMessage({ type: 'CONTENT_CLAIM_EVENT', itemId, status })
+            .catch(() => {});
+        },
+      });
+      return;
+    }
+  }
+
+  // Handle Steam age gate & key activation pages
   if (window === window.top && window.location.hostname === 'store.steampowered.com') {
+    if (isSteamAgeCheckPage(window.location.href)) {
+      const alreadyPassed = takeSteamAgeCheckMark(window.sessionStorage, window.location.href);
+      if (!alreadyPassed) {
+        markSteamAgeCheckPassed(window.sessionStorage, window.location.href);
+        await chrome.runtime.sendMessage({ type: 'STEAM_PASS_AGE_CHECK' }).catch(() => {});
+        return;
+      }
+    }
+
+    if (window.location.pathname.startsWith('/account/registerkey')) {
+      const submitted = await chrome.runtime.sendMessage({ type: 'STEAM_REGISTER_KEY' }).catch(() => false);
+      if (submitted) {
+        for (let attempt = 0; attempt < 40; attempt++) {
+          const result = readSteamKeyResult(document);
+          if (result) {
+            const status =
+              result.outcome === 'claimed'
+                ? 'claimed'
+                : result.outcome === 'already_owned'
+                  ? 'already_owned'
+                  : 'needs_action';
+            await chrome.runtime
+              .sendMessage({ type: 'CONTENT_CLAIM_EVENT', itemId, status })
+              .catch(() => {});
+            renderStatusBanner(result.message, itemId, {
+              showConfirmButton: status === 'needs_action',
+              remainingPendingCount,
+            });
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+    }
+
     const steamOutcome = await trySameOriginSteamClaim(itemId);
     if (steamOutcome === 'claimed') {
       renderStatusBanner('Added to your Steam library!', itemId, {
@@ -330,7 +409,52 @@ async function runGuidedCheck(): Promise<void> {
       return true;
     }
 
+    if (window.location.hostname.includes('gog.com') && window.location.pathname.includes('/redeem')) {
+      void tryGogCodeRedemption().then((gogRes) => {
+        if (gogRes === 'claimed' || gogRes === 'already_owned') {
+          void chrome.runtime.sendMessage({ type: 'CONTENT_CLAIM_EVENT', itemId, status: gogRes }).catch(() => {});
+        }
+      });
+    }
+
+    if (
+      window.location.hostname === 'account.microsoft.com' ||
+      window.location.hostname === 'www.microsoft.com'
+    ) {
+      void tryMicrosoftCodeRedemption().then((msRes) => {
+        if (msRes === 'claimed' || msRes === 'already_owned') {
+          void chrome.runtime.sendMessage({ type: 'CONTENT_CLAIM_EVENT', itemId, status: msRes }).catch(() => {});
+        }
+      });
+    }
+
+    if (window.location.hostname.includes('legacygames.com')) {
+      void tryLegacyGamesRedemption().then((legRes) => {
+        if (legRes === 'claimed') {
+          void chrome.runtime.sendMessage({ type: 'CONTENT_CLAIM_EVENT', itemId, status: 'claimed' }).catch(() => {});
+        }
+      });
+    }
+
+    if (inspection.kind === 'unavailable_region') {
+      void chrome.runtime
+        .sendMessage({
+          type: 'CONTENT_CLAIM_EVENT',
+          itemId,
+          status: 'skipped',
+        })
+        .catch(() => {});
+      renderStatusBanner('Skipped — not available in your region.', itemId, {
+        showConfirmButton: false,
+        remainingPendingCount,
+      });
+      return true;
+    }
+
     if (inspection.kind === 'captcha_or_login') {
+      if (window.location.hostname.includes('epicgames.com')) {
+        markEpicSecurityResume(window.sessionStorage, window.location.href);
+      }
       if (!notifiedAttention) {
         notifiedAttention = true;
         void chrome.runtime
@@ -360,7 +484,7 @@ async function runGuidedCheck(): Promise<void> {
           showConfirmButton: true,
           remainingPendingCount,
         });
-        targetBtn.click();
+        realClick(targetBtn);
         return false;
       }
     }

@@ -61,6 +61,7 @@ describe('popup viewModel', () => {
       storeFilter: 'epic',
       statusFilter: 'unclaimed',
       includeNotableFree: true,
+      now,
     });
     expect(epicUnclaimed.map((i) => i.id)).toEqual(['epic:soon', 'epic:later']);
 

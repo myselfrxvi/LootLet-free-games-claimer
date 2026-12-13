@@ -7,6 +7,7 @@ const PRIME_GRAPHQL_URL = 'https://gaming.amazon.com/graphql';
 
 const AMAZON_COOKIE_TARGETS = [
   { url: 'https://gaming.amazon.com/' },
+  { url: 'https://luna.amazon.com/' },
   { url: 'https://www.amazon.com/' },
   { url: 'https://www.amazon.co.uk/' },
   { url: 'https://www.amazon.de/' },
@@ -37,6 +38,12 @@ function detectThirdPartyStore(instructions: string, code: string): {
     return {
       store: 'microsoft',
       redeemUrl: `https://redeem.microsoft.com/?key=${encodeURIComponent(code)}`,
+    };
+  }
+  if (lower.includes('steam')) {
+    return {
+      store: 'steam',
+      redeemUrl: `https://store.steampowered.com/account/registerkey?key=${encodeURIComponent(code)}`,
     };
   }
   if (lower.includes('epic')) {

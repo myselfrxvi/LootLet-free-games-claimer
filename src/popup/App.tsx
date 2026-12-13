@@ -210,6 +210,23 @@ export function App() {
     return snapshot.state.items.filter((i) => i.kind === 'upcoming').length;
   }, [snapshot]);
 
+  const pendingKeyItems = useMemo(() => {
+    if (!snapshot) return [];
+    return snapshot.state.items.filter(
+      (i) => Boolean(i.redeemCode) && i.redeemStatus === 'pending_manual',
+    );
+  }, [snapshot]);
+
+  const handleRedeemPendingKey = async (itemId: string) => {
+    await sendRuntimeMessage({ type: 'REDEEM_PENDING_KEY', itemId });
+    setRunNotice('Opening background tab to redeem key...');
+  };
+
+  const handleDismissPendingKey = async (itemId: string) => {
+    const next = await sendRuntimeMessage<StateSnapshot>({ type: 'DISMISS_PENDING_KEY', itemId });
+    setSnapshot(next);
+  };
+
   if (loading || !snapshot) {
     return (
       <div className="min-h-screen w-full flex items-center justify-center bg-[#F1F5FB]">
@@ -366,6 +383,42 @@ export function App() {
             >
               OK
             </button>
+          </div>
+        )}
+
+        {pendingKeyItems.length > 0 && (
+          <div className="mx-4 mb-2 rounded-lg border border-[#FDBA74] bg-[#FFF7ED] px-3 py-2 space-y-1.5">
+            <div className="text-[11px] font-bold text-[#C2410C]">
+              Pending Keys ({pendingKeyItems.length})
+            </div>
+            {pendingKeyItems.slice(0, 2).map((item) => (
+              <div key={item.id} className="flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <div className="font-semibold text-[#09152B] truncate">{item.title}</div>
+                  <div className="font-mono text-[10px] text-[#334155] truncate">
+                    {item.redeemStore ?? 'key'}: {item.redeemCode}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {item.redeemUrl && (
+                    <button
+                      type="button"
+                      onClick={() => void handleRedeemPendingKey(item.id)}
+                      className="px-2 py-1 rounded bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      Redeem
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleDismissPendingKey(item.id)}
+                    className="px-1.5 py-1 rounded text-[11px] font-semibold text-[#334155] hover:text-[#09152B] cursor-pointer"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 

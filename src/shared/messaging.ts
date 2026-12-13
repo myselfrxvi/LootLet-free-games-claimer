@@ -20,7 +20,11 @@ export type RuntimeMessage =
   | { type: 'GET_ACTIVE_TAB_CLAIM_CONTEXT' }
   | { type: 'CLEAR_AWAITING_LOGIN' }
   | { type: 'CONTENT_TAB_NEEDS_ATTENTION'; itemId: string; reason: string }
-  | { type: 'CONTENT_CLAIM_EVENT'; itemId: string; status: ClaimStatus };
+  | { type: 'CONTENT_CLAIM_EVENT'; itemId: string; status: ClaimStatus }
+  | { type: 'STEAM_PASS_AGE_CHECK' }
+  | { type: 'STEAM_REGISTER_KEY' }
+  | { type: 'REDEEM_PENDING_KEY'; itemId: string }
+  | { type: 'DISMISS_PENDING_KEY'; itemId: string };
 
 export interface ActiveTabClaimContext {
   itemId: string;

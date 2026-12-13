@@ -98,6 +98,45 @@ export const gogAdapter: StoreAdapter = {
       };
     }
 
+    // For GOG catalog free games (non-flash giveaway), check ownership and add to cart for 1-click checkout
+    if (!item.claimUrl.includes('/giveaway/claim') && item.offerId) {
+      try {
+        const ownedRes = await fetchFn('https://www.gog.com/user/data/games', {
+          method: 'GET',
+          credentials: 'include',
+        });
+        if (ownedRes.ok) {
+          const ownedData = (await ownedRes.json()) as { owned?: number[] };
+          if (Array.isArray(ownedData.owned) && ownedData.owned.includes(Number(item.offerId))) {
+            return { status: 'already_owned', message: 'Already in GOG library' };
+          }
+        }
+      } catch {
+        // Proceed to cart add
+      }
+
+      try {
+        const cartRes = await fetchFn(`https://www.gog.com/cart/add/${encodeURIComponent(item.offerId)}`, {
+          method: 'GET',
+          credentials: 'include',
+        });
+        if (cartRes.ok) {
+          return {
+            status: 'needs_action',
+            actionReason: 'Added to GOG cart — open checkout to complete free order',
+            redeemUrl: 'https://www.gog.com/en/checkout',
+          };
+        }
+      } catch {
+        // Fall through to store page
+      }
+
+      return {
+        status: 'needs_action',
+        actionReason: 'Complete claim on GOG store page',
+      };
+    }
+
     const targetUrl = item.claimUrl.includes('/giveaway/claim') ? item.claimUrl : GOG_GIVEAWAY_CLAIM_URL;
     const res = await fetchFn(targetUrl, {
       method: 'GET',
